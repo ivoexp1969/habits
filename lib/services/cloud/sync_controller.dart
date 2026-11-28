@@ -40,6 +40,7 @@ class SyncController {
   MonthListener? _listener;
   CloudDocsSync? _docs;
   bool _started = false;
+  String? _boundUid; // the uid the streams are currently bound to
 
   // STABLE, app-lifetime streams. Screens subscribe to these ONCE in initState;
   // on an identity change the controller swaps the INTERNAL source (below) and
@@ -209,6 +210,7 @@ class SyncController {
     _srcProfile?.cancel();
     _listener?.dispose();
     _listener = null;
+    _boundUid = uid;
     if (uid == null) {
       _cloudRepo = null;
       _docs = null;
@@ -276,11 +278,18 @@ class SyncController {
     final firestore = db ?? FirebaseFirestore.instance;
     final uid = FirebaseAuthBackend(auth ?? FirebaseAuth.instance).currentUid;
 
+    // SAME uid (e.g. registration/link of the anon IN PLACE) → identity and data
+    // are unchanged. Do NOT clear or rebind: the local copies may hold offline
+    // writes not yet uploaded, and wiping them would lose that data. Only an
+    // actual switch to a DIFFERENT uid (after its merge) or a sign-out clears.
+    if (uid != null && uid == _boundUid) return;
+
     // 1) Tell the screens to DROP the old identity's view and show loading.
     identityTick.value++;
     // 2) bug3: wipe EVERY local copy of the previous profile's data, so a fresh
-    //    anon (sign-out) or the next profile (login) never inherits it. The new
-    //    source re-populates the cache from the cloud below.
+    //    anon (sign-out) or the next profile (login) never inherits it. The merge
+    //    has already run (bug2), so the target holds everything; the new source
+    //    re-populates the cache from the cloud below.
     await clearLocalProfileData();
     // 3) Point the stable streams at the new uid (or empty). No new per-uid
     //    stream is handed to the screens — they stay subscribed to the same ones.

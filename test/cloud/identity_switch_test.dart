@@ -89,4 +89,22 @@ void main() {
       expect(prefs.get(k), isNull, reason: 'local "$k" should be cleared on sign-out');
     }
   });
+
+  test('registration (same-uid link) does NOT clear local; a real switch DOES', () async {
+    final db = FakeFirebaseFirestore();
+    await rebindTo(db, 'X'); // bind X (_boundUid = X)
+    final prefs = await SharedPreferences.getInstance();
+    // Offline data the anon accrued but hasn't uploaded yet (X's cloud is empty).
+    await prefs.setString('profile', '{"name":"offline"}');
+
+    // Registration links the anon IN PLACE → same uid X → must NOT clear.
+    await rebindTo(db, 'X');
+    expect(prefs.getString('profile'), '{"name":"offline"}',
+        reason: 'same-uid link must keep un-uploaded local data');
+
+    // An actual switch to a different profile DOES clear.
+    await rebindTo(db, 'Y');
+    expect(prefs.getString('profile'), isNull,
+        reason: 'switch to a different uid clears the old profile data');
+  });
 }
