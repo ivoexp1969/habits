@@ -136,6 +136,23 @@ class WidgetService {
     }
   }
 
+  /// Resets the widget to an empty 0 / 0 state — used on sign-out / profile
+  /// delete so the previous profile's numbers do not linger on the home screen.
+  static Future<void> clear() async {
+    await push(
+      title: '',
+      date: '',
+      countLine: '0 / 0',
+      percent: 0,
+      streakLine: '',
+      message: '',
+      countLineZero: '0 / 0',
+      percentZero: 0,
+      messageZero: '',
+      reason: 'clear',
+    );
+  }
+
   /// Reads the widget extension's own diagnostics log from the App Group (what
   /// WidgetKit did in getTimeline), newline-joined, most-recent first. iOS only.
   static Future<List<String>> readWidgetLog() async {

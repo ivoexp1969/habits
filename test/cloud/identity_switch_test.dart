@@ -7,9 +7,10 @@ import 'package:habits/services/cloud/cloud_sync_config.dart';
 import 'package:habits/services/cloud/sync_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// ЕТАП 2 bug1 — on an identity change, rebindAfterAuth bumps identityTick AND
-/// re-points the live streams to the NEW uid. The screens listen to identityTick
-/// and re-subscribe, so they stop showing the old identity's data.
+/// ЕТАП 2 bug4 — the screens subscribe ONCE to SyncController's STABLE streams.
+/// On an identity change the controller swaps the internal source and re-emits
+/// onto the SAME stream, so a subscriber set up BEFORE the bind still gets the
+/// data (and gets the new uid's data after a switch, empty after sign-out).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -22,43 +23,70 @@ void main() {
   Habit h(String id, String name) =>
       Habit(id: id, name: name, timesPerDay: 1, createdAt: DateTime(2026, 1, 1));
 
-  test('rebind → identityTick fires AND liveHabits switches to the new uid', () async {
+  Future<void> rebindTo(FakeFirebaseFirestore db, String? uid) =>
+      SyncController.instance.rebindAfterAuth(
+          db: db,
+          auth: uid == null
+              ? MockFirebaseAuth()
+              : MockFirebaseAuth(
+                  signedIn: true,
+                  mockUser: MockUser(uid: uid, isAnonymous: false)));
+
+  test('subscribed first → bind A delivers; switch B → B,C; sign-out → empty', () async {
     final db = FakeFirebaseFirestore();
-    // Target profile B already holds its own habits in the cloud.
+    await CloudDocsSync(db: db, uid: 'A').pushHabits([h('A', 'Вода')]);
     await CloudDocsSync(db: db, uid: 'B')
         .pushHabits([h('B', 'Сън'), h('C', 'Спорт')]);
 
-    var ticks = 0;
-    void onTick() => ticks++;
-    SyncController.instance.identityTick.addListener(onTick);
-    addTearDown(
-        () => SyncController.instance.identityTick.removeListener(onTick));
+    // Subscribe to the STABLE stream BEFORE any bind (like a screen's initState).
+    final seen = <Set<String>>[];
+    final sub = SyncController.instance.habitsStream
+        .listen((hs) => seen.add(hs.map((e) => e.id).toSet()));
+    addTearDown(sub.cancel);
 
-    await SyncController.instance.rebindAfterAuth(
-        db: db,
-        auth: MockFirebaseAuth(
-            signedIn: true, mockUser: MockUser(uid: 'B', isAnonymous: false)));
+    Future<void> until(bool Function() cond) async {
+      for (var i = 0; i < 100; i++) {
+        if (cond()) return;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      fail('condition not met; seen=$seen');
+    }
 
-    expect(ticks, greaterThan(0)); // screens are told to re-subscribe
-    // The new live stream emits the TARGET's habits, not the old identity's.
-    final habits = await SyncController.instance.liveHabits!
-        .firstWhere((l) => l.length == 2)
-        .timeout(const Duration(seconds: 5));
-    expect(habits.map((e) => e.id).toSet(), {'B', 'C'});
+    await rebindTo(db, 'A');
+    await until(() => seen.isNotEmpty && seen.last.contains('A'));
+
+    await rebindTo(db, 'B');
+    await until(() => seen.last.containsAll({'B', 'C'}) && !seen.last.contains('A'));
+
+    await rebindTo(db, null); // sign-out
+    await until(() => seen.last.isEmpty);
   });
 
-  test('sign-out to no uid → identityTick fires, live streams gone (empty UI)', () async {
+  test('bug3: sign-out wipes EVERY local copy so the next profile cannot inherit', () async {
+    SharedPreferences.setMockInitialValues({
+      'habits': '[{"id":"A","name":"Вода","timesPerDay":1}]',
+      'paused_dates': '["2026-11-20"]',
+      'xp': 500,
+      'achievements': '["centurion"]',
+      'profile': '{"name":"A"}',
+      'progress_map_v2': '{"2026-11-24":{"A":2}}',
+      'progress_schema_version': 2,
+    });
     final db = FakeFirebaseFirestore();
-    var ticks = 0;
-    void onTick() => ticks++;
-    SyncController.instance.identityTick.addListener(onTick);
-    addTearDown(
-        () => SyncController.instance.identityTick.removeListener(onTick));
+    await SyncController.instance
+        .rebindAfterAuth(db: db, auth: MockFirebaseAuth()); // signed out
 
-    await SyncController.instance.rebindAfterAuth(
-        db: db, auth: MockFirebaseAuth()); // signed out → currentUid null
-
-    expect(ticks, greaterThan(0));
-    expect(SyncController.instance.liveHabits, isNull); // nothing to show
+    final prefs = await SharedPreferences.getInstance();
+    for (final k in [
+      'habits',
+      'paused_dates',
+      'xp',
+      'achievements',
+      'profile',
+      'progress_map_v2',
+      'progress_schema_version',
+    ]) {
+      expect(prefs.get(k), isNull, reason: 'local "$k" should be cleared on sign-out');
+    }
   });
 }

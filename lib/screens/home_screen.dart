@@ -63,36 +63,27 @@ class HomeScreenState extends State<HomeScreen> {
   ProgressRepository get _repo =>
       SyncController.instance.activeRepository(LocalProgressRepository.instance);
   StreamSubscription<ProgressMap>? _liveSub;
-
-  Stream<ProgressMap>? _liveStream;
   StreamSubscription<List<Habit>>? _habitsSub;
   StreamSubscription<Set<String>>? _pausedSub;
   StreamSubscription<Set<String>>? _achSub;
-  void _attachLiveMap() {
-    final live = SyncController.instance.liveMap;
-    if (identical(live, _liveStream)) return; // already on these streams
-    _liveSub?.cancel();
-    _habitsSub?.cancel();
-    _pausedSub?.cancel();
-    _achSub?.cancel();
-    _liveStream = live;
-    if (live == null) return; // cloud not started (or disabled) → local only
-    _liveSub = live.listen((m) {
-      if (!mounted) return;
-      setState(() => _map = m);
+
+  // ЕТАП 2 (bug4): subscribe ONCE to SyncController's STABLE streams. The
+  // controller swaps the internal source on an identity change and re-emits onto
+  // these same streams, so the subscription is never pulled out from under us
+  // (and it works even when set up BEFORE start()).
+  void _subscribeStreams() {
+    if (_liveSub != null) return; // once
+    _liveSub = SyncController.instance.progressStream.listen((m) {
+      if (mounted) setState(() => _map = m);
     });
-    // ЕТАП 2: another device's habit / paused / achievement changes land live.
-    _habitsSub = SyncController.instance.liveHabits?.listen((habits) {
-      if (!mounted || habits.isEmpty) return;
-      setState(() => _habits = habits);
+    _habitsSub = SyncController.instance.habitsStream.listen((habits) {
+      if (mounted) setState(() => _habits = habits);
     });
-    _pausedSub = SyncController.instance.livePaused?.listen((paused) {
-      if (!mounted) return;
-      setState(() => _paused = paused);
+    _pausedSub = SyncController.instance.pausedStream.listen((paused) {
+      if (mounted) setState(() => _paused = paused);
     });
-    _achSub = SyncController.instance.liveAchievements?.listen((ids) {
-      if (ids.isEmpty) return;
-      AchievementService.mergeUnlocked(ids); // persist others' unlocks locally
+    _achSub = SyncController.instance.achievementsStream.listen((ids) {
+      if (ids.isNotEmpty) AchievementService.mergeUnlocked(ids);
     });
   }
 
@@ -152,6 +143,7 @@ class HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _subscribeStreams(); // once — stable streams, bug4
     _loadHabits();
     // Load the Circles-view coach-strip flag (shown once, until dismissed).
     SharedPreferences.getInstance().then((p) {
@@ -174,9 +166,9 @@ class HomeScreenState extends State<HomeScreen> {
       _habits = [];
       _paused = {};
     });
-    _liveStream = null; // force _attachLiveMap to bind the new streams
-    _attachLiveMap();
-    _loadHabits(); // reload defs/paused/migratedAt for the new uid
+    // The stable streams deliver the new identity's data (no re-subscribe); also
+    // reload the local defs/paused/migratedAt for the new uid.
+    _loadHabits();
   }
 
   Future<void> _dismissCirclesHint() async {
@@ -261,7 +253,6 @@ class HomeScreenState extends State<HomeScreen> {
     await ProgressMigration.runIfNeeded(
         prefs, LocalProgressRepository.instance, AppClock.now());
     _map = await _repo.load();
-    _attachLiveMap();
     _migratedAt = prefs.getString(ProgressMigration.kMigratedAt);
     _paused = _loadPausedDates(prefs);
     StreakCache.instance.invalidate();

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -6,7 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/habit.dart';
-import '../habit_service.dart' show HabitService, kPrefsPausedDates;
+import '../habit_service.dart' show HabitService, kPrefsHabits, kPrefsPausedDates;
 import '../progress_repository.dart';
 import '../progress_service.dart' show ProgressMap;
 import 'account_linker.dart';
@@ -16,6 +17,7 @@ import 'cloud_migration.dart';
 import 'cloud_progress_repository.dart';
 import 'cloud_sync_config.dart';
 import 'month_listener.dart';
+import '../widget_service.dart';
 
 /// data-model-v2 ЕТАП 2 — orchestrates cloud sync, entirely off the startup
 /// critical path. [start] is fired AFTER the first frame (from
@@ -39,21 +41,40 @@ class SyncController {
   CloudDocsSync? _docs;
   bool _started = false;
 
-  /// Bumped at the end of every identity change (link / merge-switch / sign-out /
-  /// delete). Screens listen and re-subscribe all live streams + reload.
+  // STABLE, app-lifetime streams. Screens subscribe to these ONCE in initState;
+  // on an identity change the controller swaps the INTERNAL source (below) and
+  // re-emits the new uid's state onto these same streams — the subscribed screen
+  // never has the stream pulled out from under it. (The old per-uid `live*`
+  // streams caused bugs 1 & 4.)
+  final _progressCtrl = StreamController<ProgressMap>.broadcast();
+  final _habitsCtrl = StreamController<List<Habit>>.broadcast();
+  final _pausedCtrl = StreamController<Set<String>>.broadcast();
+  final _achCtrl = StreamController<Set<String>>.broadcast();
+  final _profileCtrl = StreamController<Map<String, dynamic>>.broadcast();
+
+  Stream<ProgressMap> get progressStream => _progressCtrl.stream;
+  Stream<List<Habit>> get habitsStream => _habitsCtrl.stream;
+  Stream<Set<String>> get pausedStream => _pausedCtrl.stream;
+  Stream<Set<String>> get achievementsStream => _achCtrl.stream;
+  Stream<Map<String, dynamic>> get profileStream => _profileCtrl.stream;
+
+  // Internal per-uid source subscriptions, cancelled + recreated on each bind.
+  StreamSubscription<ProgressMap>? _srcProgress;
+  StreamSubscription<List<Habit>>? _srcHabits;
+  StreamSubscription<Set<String>>? _srcPaused;
+  StreamSubscription<Set<String>>? _srcAch;
+  StreamSubscription<Map<String, dynamic>>? _srcProfile;
+
+  /// Bumped at the start of every identity change (link / merge-switch / sign-out
+  /// / delete). Screens listen ONLY to clear their view + show loading; the data
+  /// then arrives on the stable streams above.
   final ValueNotifier<int> identityTick = ValueNotifier<int>(0);
 
   /// Which repository the app should read/write right now.
   ProgressRepository activeRepository(ProgressRepository local) =>
       _cloudRepo ?? local;
 
-  /// The habits / paused / achievements sync for the current uid, or null when
-  /// the cloud is not active (flag off / not signed in). Writers and the UI
-  /// listeners go through this.
   CloudDocsSync? get docs => _docs;
-  Stream<List<Habit>>? get liveHabits => _docs?.watchHabits();
-  Stream<Set<String>>? get livePaused => _docs?.watchPaused();
-  Stream<Set<String>>? get liveAchievements => _docs?.watchAchievements();
 
   /// Pushes the habit list to the cloud when active (no-op otherwise), so a
   /// create / edit / reorder / soft-delete propagates to the other device.
@@ -80,9 +101,6 @@ class SyncController {
       await _docs?.writeProfile(fields, DateTime.now());
     } catch (_) {}
   }
-
-  /// Live profile (name + settings) from the user doc, LWW by profileUpdatedAt.
-  Stream<Map<String, dynamic>>? get liveProfile => _docs?.watchProfile();
 
   static Future<_LocalForMigration> _loadLocalForMigration() async {
     final prefs = await SharedPreferences.getInstance();
@@ -169,16 +187,80 @@ class SyncController {
             profile: local.profile);
       }
 
-      _listener = MonthListener(db: firestore, uid: uid)..watch(now);
-      _cloudRepo = CloudProgressRepository(db: firestore, uid: uid);
-      _docs = CloudDocsSync(db: firestore, uid: uid);
+      // Point the stable streams at this uid. A screen that subscribed BEFORE
+      // start() (initState runs first) now receives the data — bug4.
+      _bindSource(firestore, uid, now);
     } catch (_) {
       // Any failure → stay on local; a later start/retry picks it up.
       _started = false;
     }
   }
 
-  Stream<ProgressMap>? get liveMap => _listener?.stream;
+  /// Cancels the previous per-uid source and points the STABLE streams at [uid]
+  /// (or emits empty when null). Called by start / rebind / sign-out, so the
+  /// screens — subscribed once — always see the current identity's data. Each
+  /// cloud snapshot is also persisted to the local cache, so the non-cloud-aware
+  /// readers (notifications, widget, HabitService) stay consistent.
+  void _bindSource(FirebaseFirestore firestore, String? uid, DateTime now) {
+    _srcProgress?.cancel();
+    _srcHabits?.cancel();
+    _srcPaused?.cancel();
+    _srcAch?.cancel();
+    _srcProfile?.cancel();
+    _listener?.dispose();
+    _listener = null;
+    if (uid == null) {
+      _cloudRepo = null;
+      _docs = null;
+      _progressCtrl.add(const {});
+      _habitsCtrl.add(const []);
+      _pausedCtrl.add(const {});
+      _achCtrl.add(const {});
+      _profileCtrl.add(const {});
+      return;
+    }
+    final listener = MonthListener(db: firestore, uid: uid)..watch(now);
+    final docs = CloudDocsSync(db: firestore, uid: uid);
+    _listener = listener;
+    _docs = docs;
+    _cloudRepo = CloudProgressRepository(db: firestore, uid: uid);
+    _srcProgress = listener.stream.listen((m) {
+      _progressCtrl.add(m);
+      LocalProgressRepository.instance.replaceAll(m);
+    });
+    _srcHabits = docs.watchHabits().listen((h) {
+      _habitsCtrl.add(h);
+      _saveHabitsLocal(h); // local cache (direct prefs — no CloudSyncService hop)
+    });
+    _srcPaused = docs.watchPaused().listen((p) {
+      _pausedCtrl.add(p);
+      _saveSet(kPrefsPausedDates, p);
+    });
+    _srcAch = docs.watchAchievements().listen((a) {
+      _achCtrl.add(a);
+      _saveSet('achievements', a);
+    });
+    _srcProfile = docs.watchProfile().listen((pr) {
+      _profileCtrl.add(pr);
+      if (pr.isNotEmpty) _saveMap('profile', pr);
+    });
+  }
+
+  static Future<void> _saveHabitsLocal(List<Habit> habits) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        kPrefsHabits, jsonEncode(habits.map((h) => h.toJson()).toList()));
+  }
+
+  static Future<void> _saveSet(String key, Set<String> v) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(key, jsonEncode(v.toList()));
+  }
+
+  static Future<void> _saveMap(String key, Map<String, dynamic> v) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(key, jsonEncode(v));
+  }
 
   /// Re-point the sync after an in-session identity change (link / merge-switch /
   /// sign-out / delete). Clears the local cache so one identity's data cannot
@@ -194,30 +276,37 @@ class SyncController {
     final firestore = db ?? FirebaseFirestore.instance;
     final uid = FirebaseAuthBackend(auth ?? FirebaseAuth.instance).currentUid;
 
-    // The migration guard is per-uid in the cloud (meta/schema), so the old
-    // identity's LOCAL flags must not bind the new one.
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('progress_map_v2');
-    await prefs.remove('progress_schema_version');
-    await prefs.remove('progress_migrated_at');
-    LocalProgressRepository.instance.resetCache();
-
-    await _listener?.dispose();
-    _listener = null;
-    if (uid == null) {
-      _cloudRepo = null;
-      _docs = null;
-      identityTick.value++; // tell the UI to re-subscribe (now to nothing)
-      return;
-    }
-    _listener = MonthListener(db: firestore, uid: uid)..watch(now ?? DateTime.now());
-    _cloudRepo = CloudProgressRepository(db: firestore, uid: uid);
-    _docs = CloudDocsSync(db: firestore, uid: uid);
-    // Explicit identity-change signal: the screens (home / calendar / stats /
-    // achievements) listen to this, DROP their old data (show empty, not stale),
-    // and re-subscribe every live stream + reload from the new uid. Not routed
-    // through cloudSyncTick (the auth path does not touch it).
+    // 1) Tell the screens to DROP the old identity's view and show loading.
     identityTick.value++;
+    // 2) bug3: wipe EVERY local copy of the previous profile's data, so a fresh
+    //    anon (sign-out) or the next profile (login) never inherits it. The new
+    //    source re-populates the cache from the cloud below.
+    await clearLocalProfileData();
+    // 3) Point the stable streams at the new uid (or empty). No new per-uid
+    //    stream is handed to the screens — they stay subscribed to the same ones.
+    _bindSource(firestore, uid, now ?? DateTime.now());
+  }
+
+  /// bug3 — clears all local copies of the signed-out profile's data (habits,
+  /// paused, xp, achievements, profile, progress cache + flags, widget data).
+  Future<void> clearLocalProfileData() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final k in [
+      kPrefsHabits,
+      kPrefsPausedDates,
+      'xp',
+      'achievements',
+      'profile',
+      'progress_map_v2',
+      'progress_schema_version',
+      'progress_migrated_at',
+      'bonus_date',
+      'last_active_date',
+    ]) {
+      await prefs.remove(k);
+    }
+    LocalProgressRepository.instance.resetCache();
+    await WidgetService.clear(); // widget back to 0 / 0
   }
 }
 
