@@ -58,3 +58,4 @@ service-account*.json
 # iOS stats tool (ios_stats.py)
 tools/out/
 *.p8
+.test_credentials.local

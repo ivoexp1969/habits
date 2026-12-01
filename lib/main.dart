@@ -20,6 +20,7 @@ import 'screens/settings_screen.dart';
 import 'screens/stats_screen.dart';
 import 'services/analytics_service.dart';
 import 'services/auth_service.dart';
+import 'services/diag_log.dart';
 import 'services/cloud_sync_service.dart';
 import 'services/app_clock.dart';
 import 'services/habit_service.dart';
@@ -445,6 +446,15 @@ class _RootNavigationState extends State<RootNavigation>
   /// (alarm scheduling needs AlarmManager init; the reminder reschedule needs
   /// NotificationService init).
   Future<void> _initBackgroundServices() async {
+    // data-model-v2 ЕТАП 2: start cloud sync INDEPENDENTLY of the other background
+    // services — it must NOT sit behind NotificationService.init (which blocks on
+    // the first-run iOS notification-permission prompt) or MobileAds.initialize
+    // (seconds on a cold network). Fired unawaited right after the first frame;
+    // Firebase.initializeApp already ran in main() before runApp. Dormant unless
+    // CloudSyncV2.enabled (production is unaffected).
+    if (CloudSyncV2.enabled) {
+      unawaited(_startCloudSync());
+    }
     final tasks = <Future<void>>[
       () async {
         await NotificationService().init();
@@ -478,18 +488,6 @@ class _RootNavigationState extends State<RootNavigation>
     ];
     await Future.wait(tasks);
     debugPrint('INIT_TIMING: SERVICES_READY = ${_startupSw.elapsedMilliseconds}ms');
-    // data-model-v2 ЕТАП 2: cloud sync runs HERE — after the first frame and all
-    // other background services — so it never blocks startup. Dormant unless
-    // CloudSyncV2.enabled (production is unaffected). The CLOUD_SYNC_READY timing
-    // lets us compare time-to-first-frame with the flag on vs off (it should not
-    // move: first frame already happened at HOME_VISIBLE above).
-    if (CloudSyncV2.enabled) {
-      final localMap = await LocalProgressRepository.instance.load();
-      await SyncController.instance
-          .start(localMap: localMap, now: AppClock.now());
-      debugPrint(
-          'INIT_TIMING: CLOUD_SYNC_READY = ${_startupSw.elapsedMilliseconds}ms');
-    }
     // Ad-free state is now loaded (init() finished), so we won't nag a payer.
     if (mounted &&
         _showRemoveAdsPrompt &&
@@ -512,6 +510,23 @@ class _RootNavigationState extends State<RootNavigation>
           _statsKey.currentState?.reload();
         }
       }));
+    }
+  }
+
+  /// data-model-v2 ЕТАП 2 — brings up cloud sync on its own, decoupled from the
+  /// notification/ads init in [_initBackgroundServices] (see the call site). The
+  /// CLOUD_SYNC_READY timing lets us confirm it fires right after the first frame,
+  /// not after SERVICES_READY. Errors are logged (never silently swallowed) so a
+  /// failed start is diagnosable; it must not crash startup.
+  Future<void> _startCloudSync() async {
+    try {
+      final localMap = await LocalProgressRepository.instance.load();
+      await SyncController.instance
+          .start(localMap: localMap, now: AppClock.now());
+      debugPrint(
+          'INIT_TIMING: CLOUD_SYNC_READY = ${_startupSw.elapsedMilliseconds}ms');
+    } catch (e) {
+      DiagLog.auth('cloud start failed: $e');
     }
   }
 
@@ -557,6 +572,13 @@ class _RootNavigationState extends State<RootNavigation>
     // A Timer does not fire while the app is suspended, so re-arm it for the
     // correct next midnight every time we come back to the foreground.
     _scheduleMidnightReset();
+    // ЕТАП 2: if the first-launch cloud start never succeeded (offline / anon
+    // sign-in failed → logged in DiagLog.auth), retry now that we're foreground
+    // again — the network may have returned. start() is idempotent, so this is a
+    // no-op once sync is up.
+    if (CloudSyncV2.enabled && !SyncController.instance.hasStarted) {
+      unawaited(_startCloudSync());
+    }
     await _refreshForToday(force: false);
   }
 

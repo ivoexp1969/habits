@@ -1,5 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../diag_log.dart';
+
 /// data-model-v2 ЕТАП 2 — the auth surface the cloud code depends on, abstracted
 /// so it unit-tests with a fake (firebase_auth_mocks does not support
 /// linkWithCredential, which is the whole point of the anon→account flow).
@@ -49,8 +51,16 @@ class FirebaseAuthBackend implements AuthBackend {
     if (existing != null) return existing.uid;
     try {
       final cred = await _auth.signInAnonymously();
+      DiagLog.auth('ensureSignedIn: anon OK uid=${cred.user?.uid}');
       return cred.user?.uid;
-    } catch (_) {
+    } on FirebaseAuthException catch (e) {
+      // ЕТАП 2: NEVER swallow silently — the uid is the root of all cloud sync.
+      // Surface the exact Firebase code+message so a failed anon sign-in (offline,
+      // provider disabled, App Check, quota) is diagnosable, not an invisible null.
+      DiagLog.auth('ensureSignedIn: anon FAILED [${e.code}] ${e.message}');
+      return null;
+    } catch (e) {
+      DiagLog.auth('ensureSignedIn: anon FAILED $e');
       return null;
     }
   }

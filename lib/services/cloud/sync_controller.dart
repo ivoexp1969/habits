@@ -17,6 +17,7 @@ import 'cloud_migration.dart';
 import 'cloud_progress_repository.dart';
 import 'cloud_sync_config.dart';
 import 'month_listener.dart';
+import '../diag_log.dart';
 import '../widget_service.dart';
 
 /// data-model-v2 ЕТАП 2 — orchestrates cloud sync, entirely off the startup
@@ -41,6 +42,11 @@ class SyncController {
   CloudDocsSync? _docs;
   bool _started = false;
   String? _boundUid; // the uid the streams are currently bound to
+
+  /// Whether [start] has completed successfully. False after a failed start
+  /// (offline / anon sign-in failed) — the caller re-runs [start] on resume to
+  /// retry, so a first-launch offline user still syncs once the network returns.
+  bool get hasStarted => _started;
 
   // STABLE, app-lifetime streams. Screens subscribe to these ONCE in initState;
   // on an identity change the controller swaps the INTERNAL source (below) and
@@ -163,14 +169,20 @@ class SyncController {
 
       final backend = FirebaseAuthBackend(auth ?? FirebaseAuth.instance);
       final uid = await backend.ensureSignedIn();
-      if (uid == null) return; // offline before first sign-in → buffer locally
+      if (uid == null) {
+        DiagLog.auth('start: no uid (anon sign-in failed/offline) → buffer local');
+        return; // offline before first sign-in → buffer locally
+      }
+      DiagLog.auth('start: uid=$uid anon=${backend.isAnonymous}');
 
       // Finish an interrupted account link (crash between its steps) before
       // anything reads the cloud, so no merge is lost or doubled.
       await AccountLinker(db: firestore, auth: backend).resumePending();
 
       final migration = CloudMigration(db: firestore, uid: uid);
-      if (await migration.isMigrated()) {
+      final migrated = await migration.isMigrated();
+      DiagLog.auth('start: isMigrated=$migrated');
+      if (migrated) {
         // Second device (or re-install): cloud is the source of truth. Drop the
         // local pre-cloud schema keys so the UI reads the cloud copy.
         final prefs = await SharedPreferences.getInstance();
@@ -186,13 +198,19 @@ class SyncController {
             achievements: local.achievements,
             xpBaseline: local.xp,
             profile: local.profile);
+        DiagLog.auth(
+            'start: migration.run uploaded habits=${local.habits.length} '
+            'days=${localMap.length}');
       }
 
       // Point the stable streams at this uid. A screen that subscribed BEFORE
       // start() (initState runs first) now receives the data — bug4.
       _bindSource(firestore, uid, now);
-    } catch (_) {
-      // Any failure → stay on local; a later start/retry picks it up.
+    } catch (e, st) {
+      // ЕТАП 2: surface the real cause (never silently swallow) — CLOUD_SYNC_READY
+      // prints regardless, so an eaten error here looked like "sync ran, but the
+      // cloud stayed empty". _started is reset so a later start/retry picks it up.
+      DiagLog.auth('start: FAILED $e | ${st.toString().split('\n').take(3).join(' / ')}');
       _started = false;
     }
   }
