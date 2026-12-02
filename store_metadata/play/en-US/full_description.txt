@@ -22,7 +22,7 @@ Habits helps you build and keep good routines — simple, beautiful and clutter-
 
   🔒 PRIVACY
 
-  Your data stays locally on your device. The app works without an internet connection.
+  Your progress is saved automatically to a secure cloud profile (Google Firebase) — no sign-up required. The app also works offline. Optionally sign in with an account to access your data on other devices.
 
   💙 FREE
 
