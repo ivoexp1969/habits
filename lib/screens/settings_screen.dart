@@ -10,10 +10,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_localizations.dart';
 import '../services/analytics_service.dart';
 import '../services/auth_service.dart';
-import '../services/cloud/cloud_sync_config.dart';
 import '../services/cloud/sync_controller.dart';
 import '../services/backup_service.dart';
-import '../services/cloud_sync_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'auth_screen.dart';
 import 'diag_screen.dart';
 import '../services/habit_service.dart';
@@ -549,32 +548,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _syncNow() async {
     final l10n = AppLocalizations.of(context);
     _snack(l10n.accountSyncing);
-    final res = await CloudSyncService.instance.sync();
+    // ЕТАП 2: sync is real-time — the month/habit listeners keep the device in
+    // step with the cloud continuously, so there is nothing to push/pull on
+    // demand. Firestore flushes any buffered offline writes on its own; this just
+    // confirms the live state.
+    await FirebaseFirestore.instance.waitForPendingWrites();
     if (!mounted) return;
     setState(() {});
-    switch (res) {
-      case SyncStatus.downloaded:
-        _snack(l10n.accountSyncedDown);
-        break;
-      case SyncStatus.uploaded:
-        _snack(l10n.accountSyncedUp);
-        break;
-      case SyncStatus.error:
-        _snack(l10n.accountSyncError);
-        break;
-      default:
-        break;
-    }
+    _snack(l10n.accountSyncedUp);
   }
 
   Future<void> _logout() async {
     final l10n = AppLocalizations.of(context);
-    await CloudSyncService.instance.uploadNow();
     await AuthService.instance.signOut();
     if (!mounted) return;
     setState(() {});
     // ЕТАП 2: with cloud sync, the data lives in the profile (not this device).
-    _snack(CloudSyncV2.enabled ? l10n.accountLoggedOutCloud : l10n.accountLoggedOut);
+    _snack(l10n.accountLoggedOutCloud);
   }
 
   Future<void> _deleteAccount() async {
@@ -598,7 +588,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (confirmed != true) return;
-    await CloudSyncService.instance.deleteCloudData();
+    // deleteAccount() removes the Firestore subtree (deleteProfile) + the Auth
+    // user, then re-points sync at a fresh anonymous profile.
     final res = await AuthService.instance.deleteAccount();
     if (!mounted) return;
     setState(() {});

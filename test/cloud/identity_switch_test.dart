@@ -3,7 +3,6 @@ import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habits/models/habit.dart';
 import 'package:habits/services/cloud/cloud_docs_sync.dart';
-import 'package:habits/services/cloud/cloud_sync_config.dart';
 import 'package:habits/services/cloud/sync_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,9 +15,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    CloudSyncV2.enabled = true;
   });
-  tearDown(() => CloudSyncV2.enabled = false);
 
   Habit h(String id, String name) =>
       Habit(id: id, name: name, timesPerDay: 1, createdAt: DateTime(2026, 1, 1));

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/auth_service.dart';
-import '../services/cloud_sync_service.dart';
 
 /// Sign-in / registration screen for the OPTIONAL account. On success it pops
 /// with `true` and kicks off a cloud sync. The app is fully usable without ever
@@ -42,7 +41,6 @@ class _AuthScreenState extends State<AuthScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (res.ok) {
-      await CloudSyncService.instance.sync();
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } else if (res.needsVerification) {
@@ -261,7 +259,6 @@ class _AuthScreenState extends State<AuthScreen> {
                     if (!mounted) return;
                     setState(() => _busy = false);
                     if (verified) {
-                      await CloudSyncService.instance.sync();
                       if (!mounted) return;
                       Navigator.of(context).pop(true);
                     } else {

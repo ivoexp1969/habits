@@ -5,8 +5,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../models/habit.dart';
 import '../services/app_clock.dart';
-import '../services/cloud_sync_service.dart';
 import '../services/diag_log.dart';
+import '../services/ui_tick.dart';
 import '../services/habit_service.dart';
 import '../services/progress_service.dart';
 import '../services/widget_service.dart';
@@ -71,7 +71,7 @@ class _DiagScreenState extends State<DiagScreen> {
   // every daily read 0. This snaps each habit's periodKey to the REAL today
   // (keeping its counter) and clears any park, so today's progress shows again.
   // DEBUG-only: shift the app clock (AppClock) to test the day rollover without
-  // touching the device clock. Reloads the screens (cloudSyncTick) and re-arms
+  // touching the device clock. Reloads the screens (screenReloadTick) and re-arms
   // the midnight timer; the offset is in-memory only.
   Future<void> _shiftClock(
       {int days = 0, bool endOfDay = false, bool reset = false}) async {
@@ -85,7 +85,7 @@ class _DiagScreenState extends State<DiagScreen> {
     StreakCache.instance.invalidate();
     await DiagLog.add('debug clock → ${dateKeyFromDate(AppClock.now())} '
         '${AppClock.now().hour}:${AppClock.now().minute}');
-    cloudSyncTick.value++; // reload the three screens + re-arm the midnight timer
+    screenReloadTick.value++; // reload the three screens + re-arm the midnight timer
     await _load();
   }
 

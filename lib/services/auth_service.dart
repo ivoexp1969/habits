@@ -10,7 +10,6 @@ import '../l10n/app_localizations.dart';
 import 'cloud/account_linker.dart';
 import 'cloud/auth_backend.dart';
 import 'cloud/cloud_account.dart';
-import 'cloud/cloud_sync_config.dart';
 import 'cloud/sync_controller.dart';
 
 /// Language-agnostic auth error codes. The UI turns these into localized text
@@ -93,9 +92,9 @@ class AuthService {
     );
   }
 
-  // Routes a sign-in through the cloud link/merge path ONLY when ЕТАП 2 is on and
-  // the current user is the anonymous one — so the anon uid + its data are kept.
-  bool get _useCloudLink => CloudSyncV2.enabled && _cloud.auth.isAnonymous;
+  // Routes a sign-in through the cloud link/merge path when the current user is
+  // the anonymous one — so the anon uid + its data are kept (linked in place).
+  bool get _useCloudLink => _cloud.auth.isAnonymous;
 
   AuthResult _mapCloud(CloudAuthResult r) {
     switch (r) {
@@ -269,37 +268,19 @@ class AuthService {
     try {
       await GoogleSignIn().signOut();
     } catch (_) {/* not signed in via Google */}
-    if (CloudSyncV2.enabled) {
-      // ЕТАП 2: sign out → a fresh EMPTY anonymous profile; the cloud profile
-      // keeps its data (the UI tells the user). Then re-point the sync.
-      await _cloud.signOutToNewAnon();
-      await _rebind();
-    } else {
-      await _auth.signOut();
-    }
+    // ЕТАП 2: sign out → a fresh EMPTY anonymous profile; the cloud profile
+    // keeps its data (the UI tells the user). Then re-point the sync.
+    await _cloud.signOutToNewAnon();
+    await _rebind();
   }
 
-  /// Deletes the auth account. The caller should first delete the Firestore
-  /// document via [CloudSyncService.deleteCloudData]. May return
+  /// Deletes the account: the Firestore subtree (no cascade) + the Auth user,
+  /// then re-points the sync at a fresh anonymous profile. May return
   /// [AuthError.reauth] (`requires-recent-login`).
   Future<AuthResult> deleteAccount() async {
-    if (CloudSyncV2.enabled) {
-      // ЕТАП 2: delete the Firestore subtree (no cascade) + Auth, then a fresh anon.
-      try {
-        await _cloud.deleteProfile();
-        await _rebind();
-        return (ok: true, error: null, needsVerification: false);
-      } on FirebaseAuthException catch (e) {
-        if (e.code == 'requires-recent-login') {
-          return (ok: false, error: AuthError.reauth, needsVerification: false);
-        }
-        return (ok: false, error: _code(e), needsVerification: false);
-      } catch (_) {
-        return (ok: false, error: AuthError.generic, needsVerification: false);
-      }
-    }
     try {
-      await _auth.currentUser?.delete();
+      await _cloud.deleteProfile();
+      await _rebind();
       return (ok: true, error: null, needsVerification: false);
     } on FirebaseAuthException catch (e) {
       if (e.code == 'requires-recent-login') {

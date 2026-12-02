@@ -19,14 +19,12 @@ import 'screens/onboarding_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/stats_screen.dart';
 import 'services/analytics_service.dart';
-import 'services/auth_service.dart';
+import 'services/ui_tick.dart';
 import 'services/diag_log.dart';
-import 'services/cloud_sync_service.dart';
 import 'services/app_clock.dart';
 import 'services/habit_service.dart';
 import 'services/progress_migration.dart';
 import 'services/progress_repository.dart';
-import 'services/cloud/cloud_sync_config.dart';
 import 'services/cloud/sync_controller.dart';
 import 'services/progress_service.dart';
 import 'services/notification_service.dart';
@@ -377,7 +375,7 @@ class _RootNavigationState extends State<RootNavigation>
     _scheduleMidnightReset();
     // Облачен download (напр. след вход) → презареди екраните, за да се видят
     // синхронизираните навици + прогрес (цял период + днес) без рестарт.
-    cloudSyncTick.addListener(_onCloudSynced);
+    screenReloadTick.addListener(_onCloudSynced);
     // Show Home first, init services after. This fires once the first frame is
     // on screen, so notifications/alarms/ads/IAP never block the UI appearing.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -392,7 +390,7 @@ class _RootNavigationState extends State<RootNavigation>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _midnightTimer?.cancel();
-    cloudSyncTick.removeListener(_onCloudSynced);
+    screenReloadTick.removeListener(_onCloudSynced);
     super.dispose();
   }
 
@@ -428,7 +426,7 @@ class _RootNavigationState extends State<RootNavigation>
     }
   }
 
-  /// Fired via cloudSyncTick — on this branch cloud sync is off, so the only
+  /// Fired via screenReloadTick — on this branch cloud sync is off, so the only
   /// bumpers are the diagnostics screen (the debug clock-offset buttons + "fix
   /// today"). Re-arm the midnight timer (the offset may have moved the next
   /// midnight) and reload the three screens so they recompute for the new day.
@@ -450,11 +448,8 @@ class _RootNavigationState extends State<RootNavigation>
     // services — it must NOT sit behind NotificationService.init (which blocks on
     // the first-run iOS notification-permission prompt) or MobileAds.initialize
     // (seconds on a cold network). Fired unawaited right after the first frame;
-    // Firebase.initializeApp already ran in main() before runApp. Dormant unless
-    // CloudSyncV2.enabled (production is unaffected).
-    if (CloudSyncV2.enabled) {
-      unawaited(_startCloudSync());
-    }
+    // Firebase.initializeApp already ran in main() before runApp.
+    unawaited(_startCloudSync());
     final tasks = <Future<void>>[
       () async {
         await NotificationService().init();
@@ -500,17 +495,9 @@ class _RootNavigationState extends State<RootNavigation>
     if (!PurchaseService.instance.isAdFree) {
       InterstitialAdService.instance.preload();
     }
-    // Optional accounts: if already signed in, reconcile with the cloud (pull
-    // newer remote changes / push local). Never blocks startup; silent offline.
-    if (AuthService.instance.isSignedIn) {
-      unawaited(CloudSyncService.instance.sync().then((s) {
-        if (s == SyncStatus.downloaded && mounted) {
-          _homeKey.currentState?.reload();
-          _calendarKey.currentState?.reload();
-          _statsKey.currentState?.reload();
-        }
-      }));
-    }
+    // ЕТАП 2: reconciliation is continuous — SyncController's month/habit/profile
+    // listeners push remote changes into the UI live, so there is no one-shot
+    // pull/push to kick off here.
   }
 
   /// data-model-v2 ЕТАП 2 — brings up cloud sync on its own, decoupled from the
@@ -559,13 +546,9 @@ class _RootNavigationState extends State<RootNavigation>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _handleResume();
-    } else if (state == AppLifecycleState.paused) {
-      // Push local progress to the cloud when leaving the app (no-op if signed
-      // out). Immediate (not debounced) — on iOS a delayed timer never fires
-      // once the app is suspended, so start the write now. Foreground changes
-      // are already pushed via uploadSoon after each mutation.
-      CloudSyncService.instance.uploadNow();
     }
+    // ЕТАП 2: each check-in writes straight to Firestore (offline-buffered), so
+    // there is nothing to flush when the app is backgrounded.
   }
 
   Future<void> _handleResume() async {
@@ -576,7 +559,7 @@ class _RootNavigationState extends State<RootNavigation>
     // sign-in failed → logged in DiagLog.auth), retry now that we're foreground
     // again — the network may have returned. start() is idempotent, so this is a
     // no-op once sync is up.
-    if (CloudSyncV2.enabled && !SyncController.instance.hasStarted) {
+    if (!SyncController.instance.hasStarted) {
       unawaited(_startCloudSync());
     }
     await _refreshForToday(force: false);

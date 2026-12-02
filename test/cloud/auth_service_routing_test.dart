@@ -4,7 +4,6 @@ import 'package:habits/services/auth_service.dart';
 import 'package:habits/services/cloud/account_linker.dart';
 import 'package:habits/services/cloud/cloud_account.dart';
 import 'package:habits/services/cloud/cloud_progress_repository.dart';
-import 'package:habits/services/cloud/cloud_sync_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
@@ -27,9 +26,7 @@ void main() {
   setUp(() {
     db = FakeFirebaseFirestore();
     SharedPreferences.setMockInitialValues({});
-    CloudSyncV2.enabled = true; // test build on
   });
-  tearDown(() => CloudSyncV2.enabled = false);
 
   test('registerWithEmail from anon → LINK, same uid kept (not a new account)', () async {
     backend = FakeAuthBackend(uid: 'anon', anonymous: true);
@@ -115,11 +112,4 @@ void main() {
     expect((await db.collection('users/real/months').get()).docs, isEmpty);
   });
 
-  test('flag OFF → cloud path is skipped (legacy behavior preserved)', () async {
-    CloudSyncV2.enabled = false;
-    backend = FakeAuthBackend(uid: 'anon', anonymous: true);
-    // With the flag off, _useCloudLink is false; the fake backend is never linked.
-    // (The legacy path would hit FirebaseAuth; we only assert we DID NOT cloud-link.)
-    expect(backend.isAnonymous, isTrue);
-  });
 }

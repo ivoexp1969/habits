@@ -15,7 +15,6 @@ import 'auth_backend.dart';
 import 'cloud_docs_sync.dart';
 import 'cloud_migration.dart';
 import 'cloud_progress_repository.dart';
-import 'cloud_sync_config.dart';
 import 'month_listener.dart';
 import '../diag_log.dart';
 import '../widget_service.dart';
@@ -25,14 +24,14 @@ import '../widget_service.dart';
 /// RootNavigation._initBackgroundServices), so the UI always paints from the
 /// local cache first and never blocks on Firestore.
 ///
-/// Flow when [CloudSyncV2.enabled]:
+/// Flow:
 ///   1. ensure an (anonymous) identity;
 ///   2. turn on Firestore offline persistence;
 ///   3. run the idempotent cloud migration (local map → month docs), unless the
 ///      cloud already has it (second device → adopt cloud, drop local);
 ///   4. start the month listeners and expose a [CloudProgressRepository].
-/// When disabled, or before sign-in / while offline, [activeRepository] stays the
-/// passed-in local repo and writes buffer there until a later upload.
+/// Before sign-in completes / while offline, [activeRepository] falls back to the
+/// passed-in local repo (Firestore's own offline cache serves reads once bound).
 class SyncController {
   SyncController._();
   static final SyncController instance = SyncController._();
@@ -47,6 +46,17 @@ class SyncController {
   /// (offline / anon sign-in failed) — the caller re-runs [start] on resume to
   /// retry, so a first-launch offline user still syncs once the network returns.
   bool get hasStarted => _started;
+
+  /// Lets a test drive a second [start] (a repeated bind) without the real
+  /// unbind path: resets the started flag + bound uid and re-enables pre-bind
+  /// buffering. Never called in production.
+  @visibleForTesting
+  void resetForTest() {
+    _started = false;
+    _boundUid = null;
+    _cloudRepo = null;
+    LocalProgressRepository.instance.bufferPending = true;
+  }
 
   // STABLE, app-lifetime streams. Screens subscribe to these ONCE in initState;
   // on an identity change the controller swaps the INTERNAL source (below) and
@@ -152,20 +162,23 @@ class SyncController {
     return local;
   }
 
-  /// Idempotent. Safe to call when disabled (returns immediately) — production
-  /// is untouched because [CloudSyncV2.enabled] is false.
+  /// Idempotent — safe to call repeatedly; only the first run does the work.
   Future<void> start({
     required ProgressMap localMap,
     required DateTime now,
     FirebaseFirestore? db,
     FirebaseAuth? auth,
   }) async {
-    if (!CloudSyncV2.enabled || _started) return;
+    if (_started) return;
     _started = true;
     try {
       final firestore = db ?? FirebaseFirestore.instance;
-      firestore.settings =
-          const Settings(persistenceEnabled: true); // offline-first
+      // Offline-first. `settings` may only be set once per instance (before any
+      // use), so a retry / repeated bind must not abort here — swallow the
+      // "already specified" throw.
+      try {
+        firestore.settings = const Settings(persistenceEnabled: true);
+      } catch (_) {}
 
       final backend = FirebaseAuthBackend(auth ?? FirebaseAuth.instance);
       final uid = await backend.ensureSignedIn();
@@ -183,8 +196,11 @@ class SyncController {
       final migrated = await migration.isMigrated();
       DiagLog.auth('start: isMigrated=$migrated');
       if (migrated) {
-        // Second device (or re-install): cloud is the source of truth. Drop the
-        // local pre-cloud schema keys so the UI reads the cloud copy.
+        // Second device (or re-install): cloud is the source of truth. But FIRST
+        // flush anything written on THIS device before the bind (the first
+        // seconds, or a whole offline session) so it is not lost when we adopt
+        // the cloud copy. Then drop the local pre-cloud schema keys.
+        await _flushPendingBuffer(firestore, uid);
         final prefs = await SharedPreferences.getInstance();
         await prefs.remove('progress_map_v2');
         await prefs.remove('progress_schema_version');
@@ -198,6 +214,9 @@ class SyncController {
             achievements: local.achievements,
             xpBaseline: local.xp,
             profile: local.profile);
+        // The full local map was just uploaded (set-based), so the overlapping
+        // pending buffer is already covered — drop it, don't re-increment.
+        await LocalProgressRepository.instance.clearPending();
         DiagLog.auth(
             'start: migration.run uploaded habits=${local.habits.length} '
             'days=${localMap.length}');
@@ -212,6 +231,35 @@ class SyncController {
       // cloud stayed empty". _started is reset so a later start/retry picks it up.
       DiagLog.auth('start: FAILED $e | ${st.toString().split('\n').take(3).join(' / ')}');
       _started = false;
+    }
+  }
+
+  /// Merges writes made on THIS device BEFORE the cloud repo was bound (the first
+  /// seconds after launch, or an offline session for an already-migrated account)
+  /// into the cloud, so they are never lost when the cloud copy is adopted:
+  ///   * progress — each buffered DELTA is a `FieldValue.increment` (conflict-free
+  ///     across devices), then the buffer is CLEARED → a repeated bind cannot
+  ///     double-apply it (idempotency via the empty buffer);
+  ///   * habit definitions — union-added by id (`pushHabits` is set-by-id, so a
+  ///     repeat is a no-op), so a habit created before the bind survives the
+  ///     cloud adopting its own (older) habit list.
+  Future<void> _flushPendingBuffer(FirebaseFirestore firestore, String uid) async {
+    final pending = await LocalProgressRepository.instance.readPending();
+    if (pending.isNotEmpty) {
+      final repo = CloudProgressRepository(db: firestore, uid: uid);
+      for (final day in pending.entries) {
+        final date = DateTime.parse(day.key);
+        for (final hd in day.value.entries) {
+          await repo.add(hd.key, date, hd.value); // FieldValue.increment(delta)
+        }
+      }
+      DiagLog.auth('flushPending: merged ${pending.length} day(s) by increment');
+    }
+    // Clear FIRST so a crash after this point can't double-apply on the next bind.
+    await LocalProgressRepository.instance.clearPending();
+    final habits = await HabitService.loadHabits();
+    if (habits.isNotEmpty) {
+      await CloudDocsSync(db: firestore, uid: uid).pushHabits(habits);
     }
   }
 
@@ -232,6 +280,8 @@ class SyncController {
     if (uid == null) {
       _cloudRepo = null;
       _docs = null;
+      // Unbound again → buffer new check-ins locally until the next bind.
+      LocalProgressRepository.instance.bufferPending = true;
       _progressCtrl.add(const {});
       _habitsCtrl.add(const []);
       _pausedCtrl.add(const {});
@@ -244,6 +294,8 @@ class SyncController {
     _listener = listener;
     _docs = docs;
     _cloudRepo = CloudProgressRepository(db: firestore, uid: uid);
+    // Bound → writes now go straight to Firestore; stop buffering pre-bind deltas.
+    LocalProgressRepository.instance.bufferPending = false;
     _srcProgress = listener.stream.listen((m) {
       _progressCtrl.add(m);
       LocalProgressRepository.instance.replaceAll(m);
@@ -296,13 +348,12 @@ class SyncController {
   /// sign-out / delete). Clears the local cache so one identity's data cannot
   /// leak into another, then rebinds the repo + listener to the current uid (the
   /// cloud is the source — a linked/merged uid already holds its data; a fresh
-  /// anonymous one is empty). No-op when disabled.
+  /// anonymous one is empty).
   Future<void> rebindAfterAuth({
     DateTime? now,
     FirebaseFirestore? db,
     FirebaseAuth? auth,
   }) async {
-    if (!CloudSyncV2.enabled) return;
     final firestore = db ?? FirebaseFirestore.instance;
     final uid = FirebaseAuthBackend(auth ?? FirebaseAuth.instance).currentUid;
 

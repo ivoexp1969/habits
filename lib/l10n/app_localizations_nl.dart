@@ -1466,7 +1466,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get accountSignInBlurb =>
-      'Log in om je voortgang in de cloud te bewaren en te synchroniseren tussen al je apparaten. Gratis, optioneel.';
+      'Je voortgang wordt al bewaard in een anoniem cloudprofiel. Log in of registreer om er ook op je andere apparaten bij te kunnen en het te behouden na opnieuw installeren. Gratis, optioneel.';
 
   @override
   String get accountSynced => 'Gesynchroniseerd account';
@@ -1498,7 +1498,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get accountLoggedOut =>
-      'Uitgelogd. Je gegevens blijven op dit apparaat.';
+      'Uitgelogd. Je gegevens staan in je cloudprofiel — log opnieuw in om erbij te kunnen.';
 
   @override
   String get accountLoggedOutCloud =>
@@ -1512,7 +1512,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get accountDeleteBody =>
-      'Dit verwijdert je account en je cloudgegevens permanent. De gegevens op dit apparaat blijven. Dit kan niet ongedaan worden gemaakt.';
+      'Dit verwijdert je account en al je cloudgegevens permanent, ook van dit apparaat. Dit kan niet ongedaan worden gemaakt.';
 
   @override
   String get accountDeleteConfirm => 'Verwijderen';

@@ -32,6 +32,19 @@ class LocalProgressRepository implements ProgressRepository {
 
   static const String kPrefsProgress = 'progress_map_v2';
 
+  /// ЕТАП 2: a SEPARATE buffer of the check-in DELTAS applied while the cloud
+  /// repo is not yet bound (the first seconds after launch, or a whole offline
+  /// session before the anonymous sign-in lands). On bind, SyncController flushes
+  /// this into Firestore with `FieldValue.increment` and clears it, so a pre-bind
+  /// check-in is never dropped — distinct from [kPrefsProgress], which is the
+  /// display cache and gets overwritten by the cloud copy on bind.
+  static const String kPrefsPending = 'progress_pending_v2';
+
+  /// While true, every applied delta is also recorded in the pending buffer.
+  /// SyncController sets it false once the cloud repo is bound (writes then go
+  /// straight to Firestore), and back true on sign-out / unbind.
+  bool bufferPending = true;
+
   ProgressMap? _cache;
 
   /// Clears the in-memory cache so the next [load] re-reads prefs — used after a
@@ -98,13 +111,46 @@ class LocalProgressRepository implements ProgressRepository {
 
   @override
   Future<void> add(String habitId, DateTime date, int delta) async {
-    final next = await countOn(habitId, date) + delta;
-    await setCount(habitId, date, next < 0 ? 0 : next);
+    final current = await countOn(habitId, date);
+    final target = (current + delta) < 0 ? 0 : current + delta;
+    await setCount(habitId, date, target);
+    // Record the ACTUAL applied delta (post-clamp) so an undo at 0 records nothing.
+    if (bufferPending) await _recordPending(habitId, date, target - current);
   }
 
   /// Replaces the whole map (used by the one-time migration in ЕТАП 1 step 5).
   Future<void> replaceAll(ProgressMap map) async {
     _cache = map;
     await _persist();
+  }
+
+  // ── pending pre-bind buffer ──────────────────────────────────────────────
+  Future<void> _recordPending(String habitId, DateTime date, int delta) async {
+    if (delta == 0) return;
+    final prefs = await SharedPreferences.getInstance();
+    final buf = decode(prefs.getString(kPrefsPending));
+    final k = dateKeyFromDate(date);
+    final day = buf.putIfAbsent(k, () => <String, int>{});
+    final next = (day[habitId] ?? 0) + delta;
+    if (next == 0) {
+      day.remove(habitId);
+    } else {
+      day[habitId] = next;
+    }
+    if (day.isEmpty) buf.remove(k);
+    await prefs.setString(kPrefsPending, encode(buf));
+  }
+
+  /// The deltas accrued while unbound (`{ yyyy-MM-dd: { habitId: delta } }`).
+  Future<ProgressMap> readPending() async {
+    final prefs = await SharedPreferences.getInstance();
+    return decode(prefs.getString(kPrefsPending));
+  }
+
+  /// Drops the pending buffer — called right after a successful flush so a second
+  /// bind can never re-apply the same increments (idempotency).
+  Future<void> clearPending() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(kPrefsPending);
   }
 }

@@ -1461,7 +1461,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountSignInBlurb =>
-      'Sign in to keep your progress in the cloud and sync it across all your devices. Free, optional.';
+      'Your progress is already backed up to an anonymous cloud profile. Sign in or register to reach it on your other devices and keep it if you reinstall. Free, optional.';
 
   @override
   String get accountSynced => 'Synced account';
@@ -1491,7 +1491,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountSyncError => 'Sync problem. Try again.';
 
   @override
-  String get accountLoggedOut => 'Logged out. Your data stays on this device.';
+  String get accountLoggedOut =>
+      'Logged out. Your data is in your cloud profile — sign in again to reach it.';
 
   @override
   String get accountLoggedOutCloud =>
@@ -1505,7 +1506,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountDeleteBody =>
-      'This permanently deletes your account and your cloud data. The data on this device stays. This can\'t be undone.';
+      'This permanently deletes your account and all your cloud data, including from this device. This can\'t be undone.';
 
   @override
   String get accountDeleteConfirm => 'Delete';

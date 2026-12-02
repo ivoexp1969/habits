@@ -18,7 +18,6 @@ import '../services/app_clock.dart';
 import '../services/habit_service.dart';
 import '../services/identity_service.dart';
 import '../services/interstitial_ad_service.dart';
-import '../services/cloud_sync_service.dart';
 import '../services/day_success.dart';
 import '../services/notification_service.dart';
 import '../services/progress_migration.dart';
@@ -57,9 +56,10 @@ class HomeScreenState extends State<HomeScreen> {
   String? _migratedAt;
 
   // data-model-v2 ЕТАП 2: read/write go through the ACTIVE repository — the cloud
-  // one when CloudSyncV2 is enabled and signed in, else the local one (which also
-  // keeps the widget's copy). When the cloud is live, _liveSub feeds cross-device
-  // updates into _map. With the flag off, this is exactly the local path.
+  // one once signed in (always, via the anonymous profile), falling back to the
+  // local repo only in the brief window before the first bind / while offline
+  // before Firestore's own cache is warm. _liveSub feeds cross-device updates
+  // into _map; LocalProgressRepository is kept only as the widget's cache.
   ProgressRepository get _repo =>
       SyncController.instance.activeRepository(LocalProgressRepository.instance);
   StreamSubscription<ProgressMap>? _liveSub;
@@ -353,10 +353,9 @@ class HomeScreenState extends State<HomeScreen> {
     // data-model-v2: history is FROZEN from migrationDate — today's percentage
     // now comes from the by-date map, so we no longer write history[today].
     await _pushWidget(reason: 'checkin');
-    // Cloud sync is disabled on this branch until ЕТАП 2 (uploadSoon is a no-op).
-    CloudSyncService.instance.uploadSoon();
     // ЕТАП 2: push the habit definitions (create / edit / reorder / soft-delete)
-    // so the other device converges. No-op when the cloud is off.
+    // so the other device converges. (Progress itself is written straight to
+    // Firestore by _repo.add; the month listener pushes it back live.)
     unawaited(SyncController.instance.pushHabits(_habits));
   }
 

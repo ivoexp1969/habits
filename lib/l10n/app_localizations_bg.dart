@@ -1455,7 +1455,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get accountSignInBlurb =>
-      'Влез, за да запазиш прогреса си в облака и да го синхронизираш между всичките си устройства. Безплатно, по желание.';
+      'Прогресът ти вече се пази в анонимен профил в облака. Влез или се регистрирай, за да го достъпваш и от други устройства и да не го загубиш при преинсталиране. Безплатно, по желание.';
 
   @override
   String get accountSynced => 'Синхронизиран акаунт';
@@ -1487,7 +1487,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get accountLoggedOut =>
-      'Излезе от акаунта. Данните остават на устройството.';
+      'Излезе от акаунта. Данните ти са в профила в облака — влез пак, за да ги достъпиш.';
 
   @override
   String get accountLoggedOutCloud =>
@@ -1501,7 +1501,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get accountDeleteBody =>
-      'Това ще изтрие акаунта и данните ти в облака завинаги. Данните на това устройство остават. Действието е необратимо.';
+      'Това ще изтрие акаунта и всичките ти данни в облака завинаги, включително от това устройство. Действието е необратимо.';
 
   @override
   String get accountDeleteConfirm => 'Изтрий';
