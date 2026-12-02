@@ -55,6 +55,8 @@ dev_dependencies:
   firebase_auth_mocks: ^0.14.1
   flutter_test:
     sdk: flutter
+  integration_test:
+    sdk: flutter
 
 flutter:
   uses-material-design: true

@@ -246,6 +246,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           // ── Collapsible logical groups ──
           SettingsGroup(
+            key: const ValueKey('group-profile'),
             title: l10n.sectionProfile,
             icon: Icons.person_outline,
             color: const Color(0xFF26C6DA),
@@ -440,6 +441,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               FilledButton.tonalIcon(
+                key: const ValueKey('account-open-auth'),
                 onPressed: _openAuth,
                 icon: const Icon(Icons.cloud_outlined),
                 label: FittedBox(
@@ -507,6 +509,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
+              key: const ValueKey('account-logout'),
               onPressed: _logout,
               icon: const Icon(Icons.logout, size: 18),
               label: FittedBox(
@@ -1084,6 +1087,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 /// unchanged; it just moves inside a group.
 class SettingsGroup extends StatelessWidget {
   const SettingsGroup({
+    super.key,
     required this.title,
     required this.icon,
     required this.color,

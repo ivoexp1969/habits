@@ -26,12 +26,21 @@ class CloudProgressRepository implements ProgressRepository {
 
   @override
   Future<ProgressMap> load() async {
-    final snap = await db.collection(FirestoreSchema.monthsPath(uid)).get();
-    final map = <String, Map<String, int>>{};
-    for (final d in snap.docs) {
-      map.addAll(MonthCodec.decode(d.id, d.data()));
+    try {
+      final snap = await db.collection(FirestoreSchema.monthsPath(uid)).get();
+      final map = <String, Map<String, int>>{};
+      for (final d in snap.docs) {
+        map.addAll(MonthCodec.decode(d.id, d.data()));
+      }
+      return map;
+    } catch (_) {
+      // A one-off best-effort read. During an account SWITCH this repo is briefly
+      // bound to the previous uid while the auth token already belongs to the new
+      // one → `permission-denied`. Degrade to empty rather than throwing (which
+      // would bubble out of HomeScreen._loadHabits); the live month listener +
+      // rebindAfterAuth deliver the correct data a moment later.
+      return <String, Map<String, int>>{};
     }
-    return map;
   }
 
   @override

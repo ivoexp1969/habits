@@ -247,23 +247,33 @@ class SyncController {
     _srcProgress = listener.stream.listen((m) {
       _progressCtrl.add(m);
       LocalProgressRepository.instance.replaceAll(m);
-    });
+    }, onError: (Object e) => _onSrcError('progress', e));
     _srcHabits = docs.watchHabits().listen((h) {
       _habitsCtrl.add(h);
       _saveHabitsLocal(h); // local cache (direct prefs — no CloudSyncService hop)
-    });
+    }, onError: (Object e) => _onSrcError('habits', e));
     _srcPaused = docs.watchPaused().listen((p) {
       _pausedCtrl.add(p);
       _saveSet(kPrefsPausedDates, p);
-    });
+    }, onError: (Object e) => _onSrcError('paused', e));
     _srcAch = docs.watchAchievements().listen((a) {
       _achCtrl.add(a);
       _saveSet('achievements', a);
-    });
+    }, onError: (Object e) => _onSrcError('ach', e));
     _srcProfile = docs.watchProfile().listen((pr) {
       _profileCtrl.add(pr);
       if (pr.isNotEmpty) _saveMap('profile', pr);
-    });
+    }, onError: (Object e) => _onSrcError('profile', e));
+  }
+
+  /// A cloud listener error. During an account SWITCH (anon → another account)
+  /// the old uid's snapshot streams briefly stay live after the auth token flips
+  /// to the new uid → Firestore emits `permission-denied` for the old uid's docs.
+  /// That is EXPECTED and transient (rebindAfterAuth re-binds to the new uid), so
+  /// it must never surface as an uncaught stream error (which would crash an
+  /// integration test and spam production logs). Logged, not rethrown.
+  void _onSrcError(String which, Object e) {
+    DiagLog.auth('bindSource[$which] stream error (ignored): $e');
   }
 
   static Future<void> _saveHabitsLocal(List<Habit> habits) async {

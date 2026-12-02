@@ -59,6 +59,13 @@ class MonthListener {
           .listen((snap) {
         _byMonth[mk] = MonthCodec.decode(mk, snap.data() ?? const {});
         if (!_controller.isClosed) _controller.add(current);
+      },
+              // Forward (not swallow here) so the single owner — SyncController's
+              // bindSource — decides. During an account switch the old uid's month
+              // doc briefly rejects reads (permission-denied) under the new token;
+              // that is expected and handled there, never left uncaught.
+              onError: (Object e) {
+        if (!_controller.isClosed) _controller.addError(e);
       });
     }
   }

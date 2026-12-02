@@ -109,6 +109,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                       const SizedBox(height: 20),
                       TextFormField(
+                        key: const ValueKey('auth-email'),
                         controller: _emailCtrl,
                         keyboardType: TextInputType.emailAddress,
                         autofillHints: const [AutofillHints.email],
@@ -127,6 +128,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
+                        key: const ValueKey('auth-pass'),
                         controller: _passCtrl,
                         obscureText: _obscure,
                         autofillHints: const [AutofillHints.password],
@@ -161,6 +163,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       ],
                       const SizedBox(height: 16),
                       FilledButton(
+                        key: const ValueKey('auth-submit'),
                         onPressed: _busy ? null : _submitEmail,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -178,6 +181,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                       const SizedBox(height: 8),
                       TextButton(
+                        key: const ValueKey('auth-toggle'),
                         onPressed: _busy
                             ? null
                             : () => setState(() {
