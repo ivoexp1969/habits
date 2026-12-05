@@ -50,7 +50,9 @@ class InterstitialAdService {
     _loading = true;
     InterstitialAd.load(
       adUnitId: _adUnitId,
-      request: const AdRequest(),
+      // Non-personalized (both platforms) — see BannerAdWidget; keeps Device ID
+      // out of tracking, so no ATT is required.
+      request: const AdRequest(nonPersonalizedAds: true),
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
           _loading = false;

@@ -61,7 +61,11 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
     final ad = BannerAd(
       adUnitId: _bannerUnitId,
       size: AdSize.banner,
-      request: const AdRequest(),
+      // Non-personalized ads (both platforms) → the ad SDK does not use the
+      // device/advertising id for cross-app tracking, so no ATT prompt is needed
+      // and Device ID is declared NOT used for tracking. EEA consent (UMP) is a
+      // separate follow-up (see CLAUDE.md).
+      request: const AdRequest(nonPersonalizedAds: true),
       listener: BannerAdListener(
         onAdLoaded: (_) {
           if (mounted) setState(() => _loaded = true);

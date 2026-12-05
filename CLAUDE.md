@@ -22,6 +22,19 @@
 (Забележка: самото приложение вече НЕ орфанизира данни при „Изход" — signOut върху
 анонимен е no-op; това тук е за акаунти, изоставени извън контрола на приложението.)
 
+### 📌 ЗАДАЧА ЗА СЛЕДВАЩ РЕЛИЙЗ: UMP (Google User Messaging Platform) за ЕИП + смяна на съгласие
+Рекламите вече са **неперсонализирани** на двете платформи (`AdRequest(nonPersonalizedAds: true)`
+в `banner_ad_widget.dart` + `interstitial_ad_service.dart`), затова **няма ATT** и Device ID е
+`tracking=No`. Но за **ЕИП/UK** (GDPR) трябва **UMP consent flow**:
+- Интегрирай `UserMessagingPlatform` (pod-ът `GoogleUserMessagingPlatform` вече е в `ios/Podfile.lock`;
+  за Android добави зависимостта) — покажи consent форма при старт за ЕИП потребители, преди първата
+  реклама; без съгласие → продължи с неперсонализирани.
+- **Бутон „Промени съгласието за реклами"** в Настройки → Поверителност (до „Анонимна статистика"),
+  който пуска UMP формата отново (`resetConsent` / `showPrivacyOptionsForm`).
+- Ако по-късно се мине към **персонализирани** реклами → тогава и ATT (`NSUserTrackingUsageDescription`
+  + промпт) + Device ID `tracking=Yes` в `ios/fastlane/app_privacy_details.json`.
+НЕ се прави сега; само записано.
+
 
 Cross-platform habit tracker (Flutter, Android + iOS), package `com.ivoexp.habits`.
 Flutter installed: **3.41.6 stable** (≥3.27, so `withValues` is available).

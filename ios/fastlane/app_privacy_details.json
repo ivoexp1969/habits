@@ -52,10 +52,10 @@
     {
       "data_protection_id": "NSPrivacyCollectedDataTypeDeviceID",
       "category": "Identifiers → Device ID",
-      "linked_to_user": true,
-      "used_for_tracking": true,
+      "linked_to_user": false,
+      "used_for_tracking": false,
       "purposes": ["Third-Party Advertising", "Analytics"],
-      "note": "AdMob IDFA/IDFV + Firebase Analytics app-instance-id. used_for_tracking=TRUE because the code requests PERSONALIZED ads — banner_ad_widget.dart:64 and interstitial_ad_service.dart:53 both use a plain `const AdRequest()` (no npa/nonPersonalizedAds, no UMP consent flow). SEPARATE TASK: either make the AdRequest non-personalized (npa=1) to flip this to No, or add ATT (NSUserTrackingUsageDescription + prompt) — currently NSUserTrackingUsageDescription is absent, which is inconsistent with personalized ads."
+      "note": "AdMob IDFV + Firebase Analytics app-instance-id. used_for_tracking=FALSE because ads are NON-PERSONALIZED on both platforms — banner_ad_widget.dart + interstitial_ad_service.dart use `const AdRequest(nonPersonalizedAds: true)`; Firebase Analytics ad signals are denied + iOS is WithoutAdIdSupport (no IDFA), and there is no ATT prompt. EEA consent (UMP) is a separate follow-up (CLAUDE.md)."
     }
   ]
 }
