@@ -7,7 +7,10 @@
   <key>signingStyle</key><string>manual</string>
   <key>signingCertificate</key><string>iPhone Distribution: Ivaylo Mihaylov (YP2QH7PM93)</string>
   <key>provisioningProfiles</key>
-  <dict><key>com.ivoexp.habits</key><string>Habits App Store</string></dict>
+  <dict>
+    <key>com.ivoexp.habits</key><string>Habits App Store</string>
+    <key>com.ivoexp.habits.HabitWidget</key><string>Habits Widget App Store</string>
+  </dict>
   <key>uploadBitcode</key><false/>
   <key>uploadSymbols</key><true/>
 </dict>
