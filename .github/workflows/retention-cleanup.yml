@@ -5,10 +5,11 @@ name: Retention cleanup (anonymous profiles)
 # users/{uid} Firestore subtree (months / habits / meta).
 #
 # SAFETY:
-#   * The monthly SCHEDULE always runs in DRY-RUN — it only lists candidates in
-#     the job log, it never deletes. Read the log, confirm it looks right.
-#   * REAL deletion happens ONLY on a manual run (Actions tab -> this workflow ->
-#     "Run workflow") with the `apply` input set to true.
+#   * The monthly SCHEDULE deletes for real, but only ever anonymous profiles
+#     inactive past the window, and it ABORTS if more than `max_delete` (default
+#     50) candidates turn up — so a bug or clock skew can't mass-delete.
+#   * A manual run (Actions tab -> "Run workflow") defaults to DRY-RUN; set the
+#     `apply` input to true there to delete on demand.
 #   * Registered accounts (email / Google / Apple) are never candidates.
 #
 # Secret required (one-time, USER side — see the workflow notes / tools script):
@@ -19,7 +20,7 @@ name: Retention cleanup (anonymous profiles)
 
 on:
   schedule:
-    - cron: "0 3 1 * *"   # 03:00 UTC on the 1st of each month (dry-run)
+    - cron: "0 3 1 * *"   # 03:00 UTC on the 1st of each month (deletes; capped)
   workflow_dispatch:
     inputs:
       apply:
@@ -58,8 +59,9 @@ jobs:
       - name: Run retention cleanup
         env:
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-          # Only a manual dispatch with apply=true deletes; the schedule is dry-run.
-          APPLY: ${{ github.event_name == 'workflow_dispatch' && inputs.apply && '1' || '0' }}
+          # The monthly schedule deletes (apply=1). A manual dispatch honours its
+          # apply input (default false -> dry-run), so you can still list on demand.
+          APPLY: ${{ github.event_name == 'schedule' && '1' || (inputs.apply && '1' || '0') }}
           RETENTION_DAYS: ${{ github.event.inputs.retention_days || '365' }}
           MAX_DELETE: ${{ github.event.inputs.max_delete || '50' }}
         run: python tools/cleanup_anonymous_users.py
