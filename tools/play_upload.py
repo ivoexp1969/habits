@@ -42,6 +42,10 @@ def main() -> int:
     p.add_argument("--track", default="internal")
     p.add_argument("--status", default="completed",
                    choices=["completed", "draft", "halted", "inProgress"])
+    p.add_argument("--user-fraction", type=float, default=None,
+                   help="Staged rollout fraction, 0<f<1 (e.g. 0.10 for 10%%). When set, "
+                        "the release goes out as status=inProgress to that fraction of "
+                        "users; omit for a full rollout.")
     p.add_argument("--notes-bg", default=None, help="Release notes (bg-BG)")
     p.add_argument("--notes-en", default=None, help="Release notes (en-US)")
     p.add_argument("--notes-bg-file", default=None,
@@ -79,8 +83,14 @@ def main() -> int:
         version_code = bundle["versionCode"]
         print(f"  uploaded versionCode = {version_code}")
 
-    release = {"name": f"vc{version_code}", "versionCodes": [str(version_code)],
-               "status": args.status}
+    release = {"name": f"vc{version_code}", "versionCodes": [str(version_code)]}
+    if args.user_fraction is not None:
+        if not 0.0 < args.user_fraction < 1.0:
+            p.error("--user-fraction must be strictly between 0 and 1, e.g. 0.10")
+        release["status"] = "inProgress"
+        release["userFraction"] = args.user_fraction
+    else:
+        release["status"] = args.status
     notes = []
     if args.notes_bg:
         notes.append({"language": "bg-BG", "text": args.notes_bg})
@@ -89,7 +99,8 @@ def main() -> int:
     if notes:
         release["releaseNotes"] = notes
 
-    print(f"Assigning to track '{args.track}' (status={args.status}) ...")
+    _frac = f", userFraction={release['userFraction']}" if "userFraction" in release else ""
+    print(f"Assigning to track '{args.track}' (status={release['status']}{_frac}) ...")
     edits.tracks().update(
         editId=edit_id, packageName=args.package, track=args.track,
         body={"track": args.track, "releases": [release]}).execute()
