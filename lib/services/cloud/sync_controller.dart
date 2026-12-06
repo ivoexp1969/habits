@@ -7,7 +7,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/habit.dart';
-import '../habit_service.dart' show HabitService, kPrefsHabits, kPrefsPausedDates;
+import '../habit_service.dart'
+    show HabitService, kPrefsHabits, kPrefsPausedDates, kPrefsHistory;
+import '../ui_tick.dart';
 import '../progress_repository.dart';
 import '../progress_service.dart' show ProgressMap;
 import 'account_linker.dart';
@@ -81,6 +83,7 @@ class SyncController {
   StreamSubscription<Set<String>>? _srcPaused;
   StreamSubscription<Set<String>>? _srcAch;
   StreamSubscription<Map<String, dynamic>>? _srcProfile;
+  StreamSubscription<Map<String, double>>? _srcArchive;
 
   /// Bumped at the start of every identity change (link / merge-switch / sign-out
   /// / delete). Screens listen ONLY to clear their view + show loading; the data
@@ -147,6 +150,7 @@ class SyncController {
       achievements: decodeSet(prefs.getString('achievements')),
       xp: prefs.getInt('xp') ?? 0,
       profile: decodeMap(prefs.getString('profile')),
+      archive: await HabitService.loadHistory(),
     );
   }
 
@@ -201,6 +205,11 @@ class SyncController {
         // seconds, or a whole offline session) so it is not lost when we adopt
         // the cloud copy. Then drop the local pre-cloud schema keys.
         await _flushPendingBuffer(firestore, uid);
+        // Backfill the frozen pre-migration archive for devices migrated BEFORE
+        // the archive was uploaded (vc43): union the local day→% history into the
+        // cloud, keeping existing cloud days (idempotent — adds only missing days).
+        await CloudDocsSync(db: firestore, uid: uid)
+            .mergeArchive(await HabitService.loadHistory());
         final prefs = await SharedPreferences.getInstance();
         await prefs.remove('progress_map_v2');
         await prefs.remove('progress_schema_version');
@@ -213,7 +222,8 @@ class SyncController {
             pausedDates: local.paused,
             achievements: local.achievements,
             xpBaseline: local.xp,
-            profile: local.profile);
+            profile: local.profile,
+            archive: local.archive);
         // The full local map was just uploaded (set-based), so the overlapping
         // pending buffer is already covered — drop it, don't re-increment.
         await LocalProgressRepository.instance.clearPending();
@@ -274,6 +284,7 @@ class SyncController {
     _srcPaused?.cancel();
     _srcAch?.cancel();
     _srcProfile?.cancel();
+    _srcArchive?.cancel();
     _listener?.dispose();
     _listener = null;
     _boundUid = uid;
@@ -316,6 +327,23 @@ class SyncController {
       _profileCtrl.add(pr);
       if (pr.isNotEmpty) _saveMap('profile', pr);
     }, onError: (Object e) => _onSrcError('profile', e));
+    // Frozen pre-migration archive (day → %): the cloud is the source, the local
+    // `history` is just a cache for day_success / calendar / heatmap / stats /
+    // global streak. A second device now fills its blank pre-migration days.
+    _srcArchive = docs.watchArchive().listen(_saveArchiveLocal,
+        onError: (Object e) => _onSrcError('archive', e));
+  }
+
+  /// Persists the cloud archive into the local `history` cache. Ignores an EMPTY
+  /// emit (almost always "not loaded yet", not a genuinely empty history) so a
+  /// cold cache read never wipes a device's local archive before the data lands.
+  Future<void> _saveArchiveLocal(Map<String, double> days) async {
+    if (days.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(kPrefsHistory, jsonEncode(days));
+    // Nudge the open screens (calendar/stats/home) to re-read the now-filled
+    // archive — otherwise they'd only show it on the next manual reload.
+    screenReloadTick.value++;
   }
 
   /// A cloud listener error. During an account SWITCH (anon → another account)
@@ -386,6 +414,8 @@ class SyncController {
       'achievements',
       'profile',
       'progress_map_v2',
+      'progress_pending_v2',
+      kPrefsHistory,
       'progress_schema_version',
       'progress_migrated_at',
       'bonus_date',
@@ -404,10 +434,12 @@ class _LocalForMigration {
       required this.paused,
       required this.achievements,
       required this.xp,
-      required this.profile});
+      required this.profile,
+      required this.archive});
   final List<Habit> habits;
   final Set<String> paused;
   final Set<String> achievements;
   final int xp;
   final Map<String, dynamic> profile;
+  final Map<String, double> archive;
 }

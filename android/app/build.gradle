@@ -68,3 +68,12 @@ flutter {
 dependencies {
     coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"
 }
+
+// firebase_app_check 0.3.2+10 still pulls the DEPRECATED SafetyNet App Check
+// provider (firebase-appcheck-safetynet → com.google.android.gms:play-services-
+// safetynet:18.0.0), which triggers a Play Console warning. App Check uses Play
+// Integrity (Android) / App Attest (iOS), so SafetyNet is unused — drop it.
+// Remove this block once firebase_app_check is bumped past the SafetyNet era.
+configurations.all {
+    exclude group: 'com.google.firebase', module: 'firebase-appcheck-safetynet'
+}

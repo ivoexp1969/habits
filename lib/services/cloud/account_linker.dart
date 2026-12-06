@@ -8,6 +8,7 @@ import '../../models/habit.dart';
 import '../progress_service.dart' show ProgressMap;
 import '../diag_log.dart';
 import 'auth_backend.dart';
+import 'cloud_docs_sync.dart';
 import 'cloud_progress_repository.dart';
 import 'firestore_schema.dart';
 import 'habit_cloud_codec.dart';
@@ -21,11 +22,15 @@ class MergeBundle {
     this.habits = const [],
     this.paused = const {},
     this.achievements = const {},
+    this.archive = const {},
   });
   final ProgressMap map;
   final List<Habit> habits;
   final Set<String> paused;
   final Set<String> achievements;
+
+  /// Frozen pre-migration daily-success archive (day → %) carried into the merge.
+  final Map<String, double> archive;
 
   bool get isEmptyProgress => map.isEmpty;
 
@@ -34,6 +39,7 @@ class MergeBundle {
         'habits': habits.map((h) => h.toJson()).toList(),
         'paused': paused.toList(),
         'achievements': achievements.toList(),
+        'archive': archive,
       };
 
   static MergeBundle fromJson(Map<String, dynamic> j) {
@@ -49,6 +55,8 @@ class MergeBundle {
       paused: ((j['paused'] as List?) ?? const []).map((e) => e.toString()).toSet(),
       achievements:
           ((j['achievements'] as List?) ?? const []).map((e) => e.toString()).toSet(),
+      archive: ((j['archive'] as Map?) ?? const {})
+          .map((k, v) => MapEntry(k.toString(), (v as num?)?.toDouble() ?? 0.0)),
     );
   }
 }
@@ -145,6 +153,9 @@ class AccountLinker {
       String toUid, String fromUid, MergeBundle bundle) async {
     await mergeLocalInto(toUid, fromUid, bundle.map);
     await _writeDefs(toUid, bundle);
+    // Frozen archive: union by day, keeping the target's existing value (see
+    // CloudDocsSync.mergeArchive). Idempotent, so safe on a resume/repeat.
+    await CloudDocsSync(db: db, uid: toUid).mergeArchive(bundle.archive);
   }
 
   Future<void> _writeDefs(String toUid, MergeBundle bundle) async {

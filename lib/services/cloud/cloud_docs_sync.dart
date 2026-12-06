@@ -35,6 +35,47 @@ class CloudDocsSync {
   CollectionReference<Map<String, dynamic>> get _habits =>
       db.collection(FirestoreSchema.habitsPath(uid));
 
+  DocumentReference<Map<String, dynamic>> get _archive =>
+      db.doc(FirestoreSchema.metaArchivePath(uid));
+
+  // ---- frozen pre-migration archive (day → %) ------------------------------
+  static Map<String, double> _daysOf(Map<String, dynamic>? data) =>
+      ((data?['days'] as Map?) ?? const {}).map(
+          (k, v) => MapEntry(k.toString(), (v as num?)?.toDouble() ?? 0.0));
+
+  /// The cloud archive's day→% map (one-shot; cache-first).
+  Future<Map<String, double>> readArchive() async =>
+      _daysOf((await _archive.get()).data());
+
+  /// UNIONS [days] into the cloud archive BY DAY, keeping the EXISTING cloud
+  /// value on a conflict. Rationale: the archive is a FROZEN, immutable record of
+  /// pre-migration daily success — once in the cloud it is canonical, so a joining
+  /// device only adds days the cloud lacks and never rewrites one it already holds.
+  /// That makes it deterministic + idempotent (re-running adds nothing), unlike a
+  /// max/overwrite rule that could inflate a day by combining two devices' partial
+  /// tracking. Transactional so a concurrent writer can't lose days.
+  Future<void> mergeArchive(Map<String, double> days) async {
+    if (days.isEmpty) return;
+    await db.runTransaction<void>((tx) async {
+      final snap = await tx.get(_archive);
+      final cur = Map<String, double>.from(_daysOf(snap.data()));
+      var added = 0;
+      days.forEach((day, pct) {
+        if (!cur.containsKey(day)) {
+          cur[day] = pct;
+          added++;
+        }
+      });
+      if (added > 0 || !snap.exists) {
+        tx.set(_archive, {'days': cur}, SetOptions(merge: true));
+      }
+    });
+  }
+
+  /// Live day→% archive for this uid (local-cache-first; empty until it exists).
+  Stream<Map<String, double>> watchArchive() =>
+      _archive.snapshots().map((d) => _daysOf(d.data()));
+
   // ---- habits --------------------------------------------------------------
   static String _contentOf(Habit h, int order) =>
       jsonEncode({...h.toJson(), 'order': order});

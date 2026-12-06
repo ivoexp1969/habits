@@ -49,6 +49,7 @@ class CloudMigration {
     Set<String> achievements = const {},
     int xpBaseline = 0,
     Map<String, dynamic> profile = const {},
+    Map<String, double> archive = const {},
   }) async {
     return db.runTransaction<CloudMigrationResult>((tx) async {
       final meta = await tx.get(_metaRef);
@@ -75,6 +76,14 @@ class CloudMigration {
         ...profile, // name + settings (LWW)
         if (profile.isNotEmpty) 'profileUpdatedAt': now.toIso8601String(),
       }, SetOptions(merge: true));
+      // Frozen pre-migration daily-success archive (day → %) → the cloud, so a
+      // SECOND device shows calendar/heatmap/stats for days before migrationDate.
+      if (archive.isNotEmpty) {
+        tx.set(db.doc(FirestoreSchema.metaArchivePath(uid)), {
+          'days': archive,
+          'migrationDate': dateKeyFromDate(now),
+        }, SetOptions(merge: true));
+      }
       // schema flag LAST
       tx.set(_metaRef, {
         'version': FirestoreSchema.schemaVersion,

@@ -13,10 +13,17 @@ import 'cloud_progress_repository.dart';
 
 /// Local definitions carried into a merge alongside the progress map.
 class MergeExtras {
-  MergeExtras({this.habits = const [], this.paused = const {}, this.achievements = const {}});
+  MergeExtras(
+      {this.habits = const [],
+      this.paused = const {},
+      this.achievements = const {},
+      this.archive = const {}});
   final List<Habit> habits;
   final Set<String> paused;
   final Set<String> achievements;
+
+  /// Frozen pre-migration daily-success archive (day → %) to carry into a merge.
+  final Map<String, double> archive;
 }
 
 /// data-model-v2 ЕТАП 2 — the ONE entry the sign-in UI must use, so every path
@@ -63,6 +70,7 @@ class CloudAccountService {
       habits: await HabitService.loadHabits(),
       paused: decode(prefs.getString(kPrefsPausedDates)),
       achievements: decode(prefs.getString('achievements')),
+      archive: await HabitService.loadHistory(),
     );
   }
 
@@ -99,7 +107,8 @@ class CloudAccountService {
           map: map,
           habits: extras.habits,
           paused: extras.paused,
-          achievements: extras.achievements);
+          achievements: extras.achievements,
+          archive: extras.archive);
       await DiagLog.auth(
           'linkOrSignIn: anon=${auth.currentUid} copy=${map.length} days / '
           '${extras.habits.length} habits${wasEmpty ? ' (EMPTY progress)' : ''}');

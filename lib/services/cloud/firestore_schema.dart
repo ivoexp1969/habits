@@ -24,6 +24,11 @@ class FirestoreSchema {
   static String habitDocPath(String uid, String id) => 'users/$uid/habits/$id';
   static String metaSchemaPath(String uid) => 'users/$uid/meta/schema';
 
+  /// Frozen pre-migration daily-success archive (day → %). Lives in the cloud so
+  /// a second device renders calendar/heatmap/stats for days BEFORE migrationDate.
+  ///   users/{uid}/meta/archive  →  { days: { "yyyy-MM-dd": % }, migrationDate }
+  static String metaArchivePath(String uid) => 'users/$uid/meta/archive';
+
   // ---- key helpers ---------------------------------------------------------
   /// "yyyy-MM" for [d].
   static String monthKeyOf(DateTime d) =>
