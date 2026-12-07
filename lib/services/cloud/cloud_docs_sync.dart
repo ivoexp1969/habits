@@ -60,17 +60,29 @@ class CloudDocsSync {
   /// streakBaseline / baselineDate / goalBaseline from the blob. NEVER overwrites
   /// an existing baseline (`baselineDate != null` → skipped), and leaves a habit
   /// with no payload entry untouched. Idempotent — guarded by the shared flag
-  /// `users/{uid}/meta/schema.baselineRepair == 1`, set once the pass has run.
+  /// `users/{uid}/meta/schema.baselineRepair`, set to [baselineRepairVersion] once
+  /// the pass has run.
+  ///
+  /// VERSIONED: v1 (1.4.16+45) stamped the baselines, but a routine `pushHabits`
+  /// (blind full-overwrite, baselines included) then clobbered them back to null
+  /// via LWW, so those profiles are stuck at `baselineRepair == 1` with null
+  /// baselines. v2 pairs the repair with a baseline-preserving `pushHabits`
+  /// (merge, baselines omitted), so the restored baseline now sticks — and the
+  /// `< baselineRepairVersion` guard re-runs the repair on v1 profiles.
+  static const int baselineRepairVersion = 2;
+
   Future<void> repairBaselines(DateTime now) async {
     final schemaSnap = await _schemaDoc.get();
-    if (((schemaSnap.data()?['baselineRepair'] as num?)?.toInt() ?? 0) == 1) {
-      return; // already repaired on this profile
+    if (((schemaSnap.data()?['baselineRepair'] as num?)?.toInt() ?? 0) >=
+        baselineRepairVersion) {
+      return; // already repaired at the current repair version
     }
     final payloadById =
         LegacyPayload.parse((await _userDoc.get()).data()?['payload']);
     if (payloadById.isEmpty) {
       // No old blob to recover from → set the flag so we don't re-check forever.
-      await _schemaDoc.set({'baselineRepair': 1}, SetOptions(merge: true));
+      await _schemaDoc
+          .set({'baselineRepair': baselineRepairVersion}, SetOptions(merge: true));
       return;
     }
     final habitsSnap = await _habits.get();
@@ -93,7 +105,8 @@ class CloudDocsSync {
           },
           SetOptions(merge: true));
     }
-    batch.set(_schemaDoc, {'baselineRepair': 1}, SetOptions(merge: true));
+    batch.set(_schemaDoc, {'baselineRepair': baselineRepairVersion},
+        SetOptions(merge: true));
     await batch.commit();
   }
 
@@ -136,8 +149,16 @@ class CloudDocsSync {
       _archive.snapshots().map((d) => _daysOf(d.data()));
 
   // ---- habits --------------------------------------------------------------
-  static String _contentOf(Habit h, int order) =>
-      jsonEncode({...h.toJson(), 'order': order});
+  static String _contentOf(Habit h, int order) {
+    final m = <String, dynamic>{...h.toJson(), 'order': order};
+    // Baselines are NOT synced via routine pushes (migration/repair own them), so
+    // a baseline-only difference must not trigger a push — otherwise a device whose
+    // local baseline is still null would churn against a repaired cloud doc.
+    for (final k in HabitCloudCodec.baselineFields) {
+      m.remove(k);
+    }
+    return jsonEncode(m);
+  }
 
   /// Writes ONLY the habits whose content (fields + order + deletedAt) changed
   /// since this instance last pushed them — with a fresh updatedAt. Soft-deleted
@@ -150,8 +171,14 @@ class CloudDocsSync {
       final h = habits[i];
       final content = _contentOf(h, i);
       if (_pushedContent[h.id] == content) continue; // unchanged → don't touch
-      batch.set(_habits.doc(h.id),
-          HabitCloudCodec.toDoc(h, order: i, updatedAt: now));
+      // merge + no baseline fields: a routine push updates the habit definition
+      // without ever writing streak/goal baselines, so it can neither carry a
+      // stale null baseline nor overwrite a repaired one (1.4.16 clobber fix).
+      batch.set(
+          _habits.doc(h.id),
+          HabitCloudCodec.toDoc(h, order: i, updatedAt: now,
+              includeBaselines: false),
+          SetOptions(merge: true));
       _pushedContent[h.id] = content;
       written.add(h.id);
     }

@@ -128,9 +128,10 @@ void main() {
       final h = Habit.fromJson(doc.data()!);
       expect(h.streakBaseline, 14);
       expect(h.baselineDate, '2026-12-04');
-      // flag set
+      // flag set to the current repair version
       final schema = await db.doc(FirestoreSchema.metaSchemaPath(uid)).get();
-      expect((schema.data()!['baselineRepair'] as num).toInt(), 1);
+      expect((schema.data()!['baselineRepair'] as num).toInt(),
+          CloudDocsSync.baselineRepairVersion);
 
       // The restored baseline (14 ending 2026-12-04) + check-ins 5,6,7 Dec = 17.
       final ProgressMap map = {
@@ -163,7 +164,47 @@ void main() {
       expect(doc.data()!['baselineDate'], isNull);
       expect(doc.data()!['streakBaseline'], isNull);
       final schema = await db.doc(FirestoreSchema.metaSchemaPath(uid)).get();
-      expect((schema.data()!['baselineRepair'] as num).toInt(), 1); // won't re-check
+      expect((schema.data()!['baselineRepair'] as num).toInt(),
+          CloudDocsSync.baselineRepairVersion); // won't re-check
+    });
+
+    test('E: profile stuck at the BUGGY v1 repair (flag=1, null baseline) re-runs',
+        () async {
+      // The real 1.4.16+45 state: repair ran (flag=1) but pushHabits clobbered
+      // the baselines back to null. v2 must re-run and restore them.
+      final db = await seed(withPayload: true, alreadyRepaired: true);
+      // sanity: flag is the old v1 value and the baseline is null
+      expect(
+          (await db.doc(FirestoreSchema.metaSchemaPath(uid)).get())
+              .data()!['baselineRepair'],
+          1);
+
+      await CloudDocsSync(db: db, uid: uid).repairBaselines(DateTime(2026, 12, 7));
+
+      final doc = await db.doc(FirestoreSchema.habitDocPath(uid, 'h1')).get();
+      expect(Habit.fromJson(doc.data()!).streakBaseline, 14);
+      expect(doc.data()!['baselineDate'], '2026-12-04');
+      final schema = await db.doc(FirestoreSchema.metaSchemaPath(uid)).get();
+      expect((schema.data()!['baselineRepair'] as num).toInt(),
+          CloudDocsSync.baselineRepairVersion); // bumped to 2
+    });
+
+    test('F: routine pushHabits never clobbers a repaired cloud baseline',
+        () async {
+      final db = FakeFirebaseFirestore();
+      // Cloud already holds a restored baseline (14 @ 2026-12-04).
+      final cloudH = Habit(id: 'h1', name: 'H1', timesPerDay: 1)
+        ..streakBaseline = 14
+        ..baselineDate = '2026-12-04';
+      await db.doc(FirestoreSchema.habitDocPath(uid, 'h1')).set(
+          HabitCloudCodec.toDoc(cloudH, order: 0, updatedAt: DateTime(2026, 12, 7)));
+      // A device whose LOCAL copy still has a null baseline pushes its habits.
+      final localNull = Habit(id: 'h1', name: 'H1', timesPerDay: 1); // baseline null
+      await CloudDocsSync(db: db, uid: uid).pushHabits([localNull]);
+
+      final doc = await db.doc(FirestoreSchema.habitDocPath(uid, 'h1')).get();
+      expect(doc.data()!['streakBaseline'], 14); // preserved, NOT nulled
+      expect(doc.data()!['baselineDate'], '2026-12-04');
     });
 
     test('never overwrites an EXISTING baseline', () async {

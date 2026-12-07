@@ -7,13 +7,34 @@ import '../../models/habit.dart';
 ///   deletedAt — already on Habit (soft delete); a deleted habit syncs as a
 ///               tombstone so other devices hide it too.
 class HabitCloudCodec {
+  /// The (immutable) pre-migration streak / goal baseline fields. They are
+  /// written ONLY by the migration and the one-time repair; routine habit pushes
+  /// OMIT them (see [toDoc]'s `includeBaselines`) so a device whose local copy
+  /// still has `baselineDate == null` can never clobber a repaired cloud baseline
+  /// via Last-Writer-Wins. (1.4.16 bug: a blind full-overwrite push re-wrote the
+  /// repaired baseline back to null.)
+  static const List<String> baselineFields = <String>[
+    'streakBaseline',
+    'baselineDate',
+    'goalBaseline',
+    'goalBaselineKey',
+  ];
+
   static Map<String, dynamic> toDoc(Habit h,
-      {required int order, required DateTime updatedAt}) {
-    return {
+      {required int order,
+      required DateTime updatedAt,
+      bool includeBaselines = true}) {
+    final doc = <String, dynamic>{
       ...h.toJson(),
       'order': order,
       'updatedAt': updatedAt.toIso8601String(),
     };
+    if (!includeBaselines) {
+      for (final k in baselineFields) {
+        doc.remove(k);
+      }
+    }
+    return doc;
   }
 
   static Habit fromDoc(Map<String, dynamic> doc) => Habit.fromJson(doc);
