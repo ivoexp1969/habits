@@ -80,6 +80,38 @@ class ProgressMigration {
         : 0;
   }
 
+  /// Fills / corrects each habit's streak baseline from the OLD cloud blob
+  /// (`users/{uid}.payload`, parsed to [payloadById]) for a profile user whose
+  /// pre-migration streaks live ONLY there — the blob-sync that used to hydrate
+  /// local prefs is gone, so [stampBaselines] above saw empty legacy and produced
+  /// `streakBaseline=0 / baselineDate=null`. Mutates [habits] in place.
+  ///
+  /// Rule (per habit id, only when the payload has `streak > 0`):
+  ///   * local baseline missing/empty  → take the payload baseline;
+  ///   * both present                  → the NEWER `lastCompletedDate` wins
+  ///                                      (local `baselineDate` vs payload's).
+  /// Never clears a good local baseline in favour of an older payload one.
+  static void mergePayloadBaselines(List<Habit> habits,
+      Map<String, LegacyHabitData> payloadById, DateTime now) {
+    if (payloadById.isEmpty) return;
+    for (final h in habits) {
+      final p = payloadById[h.id];
+      if (p == null || p.streak <= 0) continue;
+      final hasLocal = (h.streakBaseline ?? 0) > 0 && h.baselineDate != null;
+      var takePayload = !hasLocal;
+      if (hasLocal) {
+        final localD = DateTime.tryParse(h.baselineDate!);
+        final pD = p.lastCompletedDate == null
+            ? null
+            : DateTime.tryParse(p.lastCompletedDate!);
+        if (pD != null && (localD == null || pD.isAfter(localD))) {
+          takePayload = true;
+        }
+      }
+      if (takePayload) stampBaselines(h, p, now);
+    }
+  }
+
   /// Pref flag holding the completed progress-schema version (data-model-v2 = 2).
   static const String kSchemaVersion = 'progress_schema_version';
   static const int targetVersion = 2;

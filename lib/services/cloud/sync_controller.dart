@@ -10,6 +10,7 @@ import '../../models/habit.dart';
 import '../habit_service.dart'
     show HabitService, kPrefsHabits, kPrefsPausedDates, kPrefsHistory;
 import '../ui_tick.dart';
+import '../progress_migration.dart';
 import '../progress_repository.dart';
 import '../progress_service.dart' show ProgressMap;
 import 'account_linker.dart';
@@ -210,6 +211,10 @@ class SyncController {
         // cloud, keeping existing cloud days (idempotent — adds only missing days).
         await CloudDocsSync(db: firestore, uid: uid)
             .mergeArchive(await HabitService.loadHistory());
+        // Repair profiles migrated (vc43/44) before the pre-migration streak
+        // baselines were carried from the old blob: fill any habit whose baseline
+        // is missing from users/{uid}.payload (idempotent — flagged once run).
+        await CloudDocsSync(db: firestore, uid: uid).repairBaselines(now);
         final prefs = await SharedPreferences.getInstance();
         await prefs.remove('progress_map_v2');
         await prefs.remove('progress_schema_version');
@@ -217,6 +222,16 @@ class SyncController {
         // First migration uploads EVERYTHING a new device needs: progress,
         // habit definitions, paused days, achievements, xp baseline.
         final local = await _loadLocalForMigration();
+        // A profile user who used the OLD blob sync has their pre-migration
+        // streaks only in users/{uid}.payload (the blob sync is gone and no
+        // longer hydrates prefs, so the local migration stamped empty baselines).
+        // Recover them by id before this first cloud migration uploads the habits.
+        final payloadById =
+            await CloudDocsSync(db: firestore, uid: uid).readLegacyPayload();
+        ProgressMigration.mergePayloadBaselines(local.habits, payloadById, now);
+        if (payloadById.isNotEmpty) {
+          await HabitService.saveHabits(local.habits); // keep local cache correct
+        }
         await migration.run(localMap, now,
             habits: local.habits,
             pausedDates: local.paused,

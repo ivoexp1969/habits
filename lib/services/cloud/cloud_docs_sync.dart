@@ -3,8 +3,11 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../models/habit.dart';
+import '../../models/legacy_habit_data.dart';
+import '../progress_migration.dart';
 import 'firestore_schema.dart';
 import 'habit_cloud_codec.dart';
+import 'legacy_payload.dart';
 import 'misc_cloud_sync.dart';
 
 /// data-model-v2 ЕТАП 2 — syncs the NON-progress collections for a uid:
@@ -37,6 +40,62 @@ class CloudDocsSync {
 
   DocumentReference<Map<String, dynamic>> get _archive =>
       db.doc(FirestoreSchema.metaArchivePath(uid));
+
+  DocumentReference<Map<String, dynamic>> get _userDoc =>
+      db.doc(FirestoreSchema.userPath(uid));
+
+  DocumentReference<Map<String, dynamic>> get _schemaDoc =>
+      db.doc(FirestoreSchema.metaSchemaPath(uid));
+
+  // ---- legacy blob (pre-v2 streak baselines) -------------------------------
+  /// Per-habit legacy data from the OLD `users/{uid}.payload` blob, by id. Empty
+  /// when the user never used blob sync. The blob is read-only here and never
+  /// deleted (see [LegacyPayload]).
+  Future<Map<String, LegacyHabitData>> readLegacyPayload() async =>
+      LegacyPayload.parse((await _userDoc.get()).data()?['payload']);
+
+  /// One-time repair for profiles migrated (vc43/44) BEFORE the payload baselines
+  /// were carried into the habit docs: for every habit whose `baselineDate` is
+  /// null AND the old blob has a `streak > 0` record for the same id, stamp
+  /// streakBaseline / baselineDate / goalBaseline from the blob. NEVER overwrites
+  /// an existing baseline (`baselineDate != null` → skipped), and leaves a habit
+  /// with no payload entry untouched. Idempotent — guarded by the shared flag
+  /// `users/{uid}/meta/schema.baselineRepair == 1`, set once the pass has run.
+  Future<void> repairBaselines(DateTime now) async {
+    final schemaSnap = await _schemaDoc.get();
+    if (((schemaSnap.data()?['baselineRepair'] as num?)?.toInt() ?? 0) == 1) {
+      return; // already repaired on this profile
+    }
+    final payloadById =
+        LegacyPayload.parse((await _userDoc.get()).data()?['payload']);
+    if (payloadById.isEmpty) {
+      // No old blob to recover from → set the flag so we don't re-check forever.
+      await _schemaDoc.set({'baselineRepair': 1}, SetOptions(merge: true));
+      return;
+    }
+    final habitsSnap = await _habits.get();
+    final batch = db.batch();
+    for (final d in habitsSnap.docs) {
+      final data = d.data();
+      if (data['baselineDate'] != null) continue; // baseline present → never touch
+      final p = payloadById[d.id];
+      if (p == null || p.streak <= 0) continue;
+      final h = HabitCloudCodec.fromDoc(data);
+      ProgressMigration.stampBaselines(h, p, now);
+      batch.set(
+          d.reference,
+          {
+            'streakBaseline': h.streakBaseline,
+            'baselineDate': h.baselineDate,
+            'goalBaseline': h.goalBaseline,
+            'goalBaselineKey': h.goalBaselineKey,
+            'updatedAt': now.toIso8601String(), // LWW → propagate to other devices
+          },
+          SetOptions(merge: true));
+    }
+    batch.set(_schemaDoc, {'baselineRepair': 1}, SetOptions(merge: true));
+    await batch.commit();
+  }
 
   // ---- frozen pre-migration archive (day → %) ------------------------------
   static Map<String, double> _daysOf(Map<String, dynamic>? data) =>
