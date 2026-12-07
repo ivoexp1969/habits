@@ -74,9 +74,16 @@ class HomeScreenState extends State<HomeScreen> {
   void _subscribeStreams() {
     if (_liveSub != null) return; // once
     _liveSub = SyncController.instance.progressStream.listen((m) {
+      // A remote progress update changes derived streaks → drop the memo so the
+      // 🔥 badges recompute (else a cloud sync keeps showing stale streaks).
+      StreakCache.instance.invalidate();
       if (mounted) setState(() => _map = m);
     });
     _habitsSub = SyncController.instance.habitsStream.listen((habits) {
+      // Habit baselines (streakBaseline/baselineDate) arrive via THIS stream —
+      // e.g. the one-time baseline repair — so the streak memo must be dropped
+      // too, otherwise a restored streak never shows until a check-in/restart.
+      StreakCache.instance.invalidate();
       if (mounted) setState(() => _habits = habits);
     });
     _pausedSub = SyncController.instance.pausedStream.listen((paused) {
@@ -161,6 +168,7 @@ class HomeScreenState extends State<HomeScreen> {
   void _onIdentityChanged() {
     if (!mounted) return;
     // Show empty, NOT the previous identity's habits, until the new streams emit.
+    StreakCache.instance.invalidate(); // new identity → the old streak memo is void
     setState(() {
       _map = {};
       _habits = [];
