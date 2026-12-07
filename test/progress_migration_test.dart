@@ -255,5 +255,35 @@ void main() {
       expect(await repo.countOn('Навик1', today), 8); // NOT 16 — idempotent
       expect(prefs.getInt(ProgressMigration.kSchemaVersion), 2);
     });
+
+    test('post-login re-run (flag cleared) NEVER zeroes a cloud-delivered baseline',
+        () async {
+      // Regression (1.4.17): after an identity change, clearLocalProfileData
+      // clears progress_schema_version, so runIfNeeded re-runs — but by then the
+      // cloud sync has written this already-migrated profile's habit into prefs.
+      // That doc carries streakBaseline/baselineDate yet NO legacy streak fields
+      // (cloud docs strip them), so stampBaselines used to reset the baseline to
+      // 0/null, wiping the restored streak locally on every login.
+      final cloudHabit = {
+        ...mk('Пауза', 1, streak: 0, last: null), // no legacy streak counters
+        'streakBaseline': 14,
+        'baselineDate': '2026-11-04',
+      };
+      SharedPreferences.setMockInitialValues({
+        kPrefsHabits: jsonEncode([cloudHabit]),
+      });
+      LocalProgressRepository.instance.resetCache();
+      final prefs = await SharedPreferences.getInstance();
+      final repo = LocalProgressRepository.instance;
+
+      // Flag unset → it DOES run (not a no-op) …
+      expect(await ProgressMigration.runIfNeeded(prefs, repo, today), isTrue);
+      // … but the existing baseline is PRESERVED, not zeroed.
+      final saved = await HabitService.loadHabits();
+      final h = saved.firstWhere((x) => x.id == 'Пауза');
+      expect(h.streakBaseline, 14);
+      expect(h.baselineDate, '2026-11-04');
+      expect(prefs.getInt(ProgressMigration.kSchemaVersion), 2);
+    });
   });
 }

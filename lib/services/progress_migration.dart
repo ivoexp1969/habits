@@ -152,6 +152,17 @@ class ProgressMigration {
 
     final map = seedMap(legacy, now);
     for (final h in habits) {
+      // Never reset a baseline that is ALREADY present. This local migration
+      // re-runs after an identity change (login / merge) clears
+      // progress_schema_version (see SyncController.clearLocalProfileData), by
+      // which point the cloud sync may have already delivered this
+      // already-migrated profile's habit docs into prefs — and those docs carry
+      // their streak/goal baselines but NO legacy streak fields. Without this
+      // guard stampBaselines would see empty legacy and zero a good baseline
+      // (streakBaseline=0 / baselineDate=null), wiping the restored streaks
+      // locally on every login. Only stamp habits that still lack a baseline
+      // (the genuine first-ever local migration).
+      if (h.baselineDate != null) continue;
       stampBaselines(h, legacyById[h.id], now);
     }
     await repo.replaceAll(map);
