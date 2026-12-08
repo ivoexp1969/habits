@@ -3177,6 +3177,18 @@ abstract class AppLocalizations {
   /// In bg, this message translates to:
   /// **'Помага ни да подобряваме приложението с напълно анонимни данни за употреба. Не събираме имена на навици, бележки или самоличност. Можеш да изключиш по всяко време.'**
   String get analyticsToggleSub;
+
+  /// No description provided for @adConsentTitle.
+  ///
+  /// In bg, this message translates to:
+  /// **'Съгласие за реклами'**
+  String get adConsentTitle;
+
+  /// No description provided for @adConsentSub.
+  ///
+  /// In bg, this message translates to:
+  /// **'Промени или оттегли съгласието си за реклами по всяко време.'**
+  String get adConsentSub;
 }
 
 class _AppLocalizationsDelegate

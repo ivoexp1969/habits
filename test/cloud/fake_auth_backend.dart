@@ -61,6 +61,12 @@ class FakeAuthBackend implements AuthBackend {
     _uid = null;
   }
 
+  /// Тестовете могат да симулират изтекъл вход.
+  bool staleLogin = false;
+
+  @override
+  bool get needsRecentLogin => staleLogin;
+
   @override
   Future<void> sendEmailVerification() async {
     verificationsSent++;

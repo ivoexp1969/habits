@@ -155,7 +155,17 @@ class CloudAccountService {
         '(anon=${auth.isAnonymous})');
     await _flushPending();
     final uid = auth.currentUid;
-    if (uid != null) await linker.deleteUserData(uid);
+    // GDPR: първо проверка за скорошен вход — иначе данните се трият, а
+    // акаунтът остава (Firebase отказва delete с requires-recent-login).
+    if (auth.needsRecentLogin) {
+      throw FirebaseAuthException(code: 'requires-recent-login');
+    }
+    if (uid != null) {
+      await linker.deleteUserData(uid);
+      // Основният документ users/{uid} (профил/настройки/стария blob) —
+      // deleteUserData трие само подколекциите.
+      await linker.deleteUserDoc(uid);
+    }
     await auth.deleteCurrentUser();
     await auth.ensureSignedIn();
   }

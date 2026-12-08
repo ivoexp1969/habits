@@ -613,5 +613,7 @@
   "whatsNewCirclesBody": "Habits as colourful circles that fill up. Tap a circle for +1, hold for options (and −1). A double ring means an atomic habit. Turn it on in Settings → Appearance → View.",
   "groupPrivacy": "Privacy",
   "analyticsToggle": "Anonymous statistics",
-  "analyticsToggleSub": "Helps us improve the app with fully anonymous usage data. No habit names, notes or identity are collected. You can turn it off at any time."
+  "analyticsToggleSub": "Helps us improve the app with fully anonymous usage data. No habit names, notes or identity are collected. You can turn it off at any time.",
+  "adConsentTitle": "Ad consent",
+  "adConsentSub": "Change or withdraw your consent for ads at any time."
 }

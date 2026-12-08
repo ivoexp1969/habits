@@ -8,7 +8,11 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart' show MobileAds;
+
+import '../services/ad_consent_service.dart';
 import '../services/analytics_service.dart';
+import '../widgets/banner_ad_widget.dart' show adsInitializedNotifier;
 import '../services/auth_service.dart';
 import '../services/cloud/sync_controller.dart';
 import '../services/backup_service.dart';
@@ -1031,16 +1035,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // ad signals stay denied regardless.
   Widget _privacySection() {
     final l10n = AppLocalizations.of(context);
-    return SwitchListTile.adaptive(
-      contentPadding: EdgeInsets.zero,
-      value: _analyticsEnabled,
-      onChanged: (v) {
-        setState(() => _analyticsEnabled = v);
-        AnalyticsService.instance.setEnabled(v);
-      },
-      title: Text(l10n.analyticsToggle),
-      subtitle: Text(l10n.analyticsToggleSub),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          value: _analyticsEnabled,
+          onChanged: (v) {
+            setState(() => _analyticsEnabled = v);
+            AnalyticsService.instance.setEnabled(v);
+          },
+          title: Text(l10n.analyticsToggle),
+          subtitle: Text(l10n.analyticsToggleSub),
+        ),
+        // Промяна/оттегляне на рекламното съгласие (GDPR) — само когато UMP
+        // каже, че е нужно (ЕС/ЕИП/UK).
+        ValueListenableBuilder<bool>(
+          valueListenable: AdConsentService.instance.privacyOptionsRequired,
+          builder: (context, needed, _) => needed
+              ? ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.adConsentTitle),
+                  subtitle: Text(l10n.adConsentSub),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _changeAdConsent,
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
     );
+  }
+
+  Future<void> _changeAdConsent() async {
+    await AdConsentService.instance.showPrivacyOptionsForm();
+    // Ако съгласието е дадено едва сега — пускаме рекламния SDK.
+    if (AdConsentService.instance.canRequestAds &&
+        !adsInitializedNotifier.value) {
+      try {
+        await MobileAds.instance.initialize();
+        adsInitializedNotifier.value = true;
+      } catch (_) {}
+    }
   }
 
   // ── Info ─────────────────────────────────────────────────────────

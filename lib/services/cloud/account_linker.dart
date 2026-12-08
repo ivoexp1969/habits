@@ -248,6 +248,12 @@ class AccountLinker {
     await batch.commit();
   }
 
+  /// Трие самия документ users/{uid}. Само при изтриване на акаунта — НЕ при
+  /// сливане на анонимен профил (там deleteUserData се ползва самостоятелно).
+  Future<void> deleteUserDoc(String uid) async {
+    await db.doc(FirestoreSchema.userPath(uid)).delete();
+  }
+
   // ---- durable pending-merge copy ------------------------------------------
   Future<void> _savePending(String fromUid, MergeBundle bundle) async {
     final prefs = await SharedPreferences.getInstance();

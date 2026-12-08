@@ -28,6 +28,12 @@ abstract class AuthBackend {
 
   Future<void> signOut();
   Future<void> deleteCurrentUser();
+
+  /// True when Firebase would refuse a sensitive action (delete) with
+  /// `requires-recent-login`: a non-anonymous user whose last sign-in is older
+  /// than Firebase's ~5-minute window. Checked BEFORE deleting any data, so an
+  /// account is never left emptied-but-alive.
+  bool get needsRecentLogin;
   Future<void> sendEmailVerification();
 }
 
@@ -95,6 +101,16 @@ class FirebaseAuthBackend implements AuthBackend {
   @override
   Future<void> deleteCurrentUser() async {
     await _auth.currentUser?.delete();
+  }
+
+  @override
+  bool get needsRecentLogin {
+    final u = _auth.currentUser;
+    if (u == null || u.isAnonymous) return false;
+    final last = u.metadata.lastSignInTime;
+    if (last == null) return true;
+    // 4 мин. вместо 5 — запас за часовника на устройството.
+    return DateTime.now().difference(last) > const Duration(minutes: 4);
   }
 
   @override

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'habit_service.dart';
 import 'purchase_service.dart';
+import 'ad_consent_service.dart';
 
 /// A single, conservative interstitial ad shown at most once per calendar day,
 /// only after the user has completed their WHOLE daily programme (and after the
@@ -47,6 +48,7 @@ class InterstitialAdService {
   /// once the ad SDK is initialised and only for non-paying users.
   void preload() {
     if (!_supported || _ad != null || _loading) return;
+    if (!AdConsentService.instance.canRequestAds) return; // GDPR/UMP
     _loading = true;
     InterstitialAd.load(
       adUnitId: _adUnitId,

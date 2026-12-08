@@ -81,6 +81,29 @@ void main() {
     expect((await db.collection('users/real/months').get()).docs, isEmpty);
   });
 
+  test('delete profile also removes the users/{uid} document', () async {
+    await db.doc('users/real').set({'profile': 'x'});
+    await checkIn('real', 16, 'a', 1);
+    final auth = FakeAuthBackend(uid: 'real', anonymous: false);
+    await svc(auth).deleteProfile();
+    expect((await db.doc('users/real').get()).exists, isFalse);
+  });
+
+  test('stale login → nothing deleted, requires-recent-login thrown', () async {
+    await db.doc('users/real').set({'profile': 'x'});
+    await checkIn('real', 16, 'a', 1);
+    final auth = FakeAuthBackend(uid: 'real', anonymous: false)
+      ..staleLogin = true;
+    await expectLater(
+      svc(auth).deleteProfile(),
+      throwsA(isA<FirebaseAuthException>()
+          .having((e) => e.code, 'code', 'requires-recent-login')),
+    );
+    expect(auth.deleted, isFalse);
+    expect((await db.doc('users/real').get()).exists, isTrue);
+    expect((await db.collection('users/real/months').get()).docs, isNotEmpty);
+  });
+
   test('Google/Apple use the same path → link keeps the uid', () async {
     final auth = FakeAuthBackend(uid: 'anonG', anonymous: true);
     final gcred = GoogleAuthProvider.credential(idToken: 'x', accessToken: 'y');

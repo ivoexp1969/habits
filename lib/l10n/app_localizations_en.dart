@@ -1726,4 +1726,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get analyticsToggleSub =>
       'Helps us improve the app with fully anonymous usage data. No habit names, notes or identity are collected. You can turn it off at any time.';
+
+  @override
+  String get adConsentTitle => 'Ad consent';
+
+  @override
+  String get adConsentSub =>
+      'Change or withdraw your consent for ads at any time.';
 }

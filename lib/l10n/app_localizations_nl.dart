@@ -1734,4 +1734,11 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get analyticsToggleSub =>
       'Helpt ons de app te verbeteren met volledig anonieme gebruiksgegevens. We verzamelen geen namen van gewoontes, notities of identiteit. Je kunt dit op elk moment uitzetten.';
+
+  @override
+  String get adConsentTitle => 'Toestemming voor advertenties';
+
+  @override
+  String get adConsentSub =>
+      'Wijzig of trek je toestemming voor advertenties op elk moment in.';
 }

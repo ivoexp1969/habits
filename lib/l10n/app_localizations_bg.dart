@@ -1721,4 +1721,11 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get analyticsToggleSub =>
       'Помага ни да подобряваме приложението с напълно анонимни данни за употреба. Не събираме имена на навици, бележки или самоличност. Можеш да изключиш по всяко време.';
+
+  @override
+  String get adConsentTitle => 'Съгласие за реклами';
+
+  @override
+  String get adConsentSub =>
+      'Промени или оттегли съгласието си за реклами по всяко време.';
 }

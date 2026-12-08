@@ -18,6 +18,7 @@ import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/stats_screen.dart';
+import 'services/ad_consent_service.dart';
 import 'services/analytics_service.dart';
 import 'services/ui_tick.dart';
 import 'services/diag_log.dart';
@@ -467,9 +468,14 @@ class _RootNavigationState extends State<RootNavigation>
         }(),
       if (Platform.isAndroid || Platform.isIOS)
         () async {
-          await MobileAds.instance.initialize();
-          // Let banners load now that the SDK is ready (see BannerAdWidget).
-          adsInitializedNotifier.value = true;
+          // GDPR: UMP съгласие ПРЕДИ MobileAds.initialize() и преди всяка
+          // реклама. Без разрешение от UMP рекламите не се зареждат изобщо.
+          await AdConsentService.instance.gather();
+          if (AdConsentService.instance.canRequestAds) {
+            await MobileAds.instance.initialize();
+            // Let banners load now that the SDK is ready (see BannerAdWidget).
+            adsInitializedNotifier.value = true;
+          }
           unawaited(PurchaseService.instance.initIap());
         }(),
       // Privacy-first analytics: init off the critical path. app_open is then
@@ -492,7 +498,8 @@ class _RootNavigationState extends State<RootNavigation>
     // Interstitial: record install date + preload one for non-paying users, so
     // it's ready if they complete their whole daily programme (5+ days in).
     await InterstitialAdService.ensureFirstLaunchRecorded();
-    if (!PurchaseService.instance.isAdFree) {
+    if (!PurchaseService.instance.isAdFree &&
+        AdConsentService.instance.canRequestAds) {
       InterstitialAdService.instance.preload();
     }
     // ЕТАП 2: reconciliation is continuous — SyncController's month/habit/profile
