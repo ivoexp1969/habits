@@ -39,6 +39,14 @@ class CloudMigration {
         FirestoreSchema.schemaVersion;
   }
 
+  /// The migration day ("yyyy-MM-dd") recorded in the cloud schema doc when this
+  /// profile was first migrated, or null (not migrated / older doc without it).
+  Future<String?> migratedAt() async {
+    final snap = await _metaRef.get();
+    final v = snap.data()?['migratedAt'];
+    return v is String && v.isNotEmpty ? v : null;
+  }
+
   /// Transactionally writes [localMap] into per-month docs and sets the schema
   /// flag, unless the cloud is already migrated. Returns what happened.
   Future<CloudMigrationResult> run(

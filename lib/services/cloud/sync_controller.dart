@@ -217,7 +217,30 @@ class SyncController {
         await CloudDocsSync(db: firestore, uid: uid).repairBaselines(now);
         final prefs = await SharedPreferences.getInstance();
         await prefs.remove('progress_map_v2');
-        await prefs.remove('progress_schema_version');
+        // Do NOT clear progress_schema_version here: the local migration is a
+        // one-time step, and clearing the flag made ProgressMigration.runIfNeeded
+        // re-run on every online launch and re-stamp progress_migrated_at with
+        // "today" — which hid every map day before today from stats / calendar /
+        // heatmap / global streak and from goal counts. Instead, mark the local
+        // migration done and restore the real migration day from the cloud.
+        final fixedAt = ProgressMigration.resolveMigratedAt(
+            await migration.migratedAt(),
+            prefs.getString(ProgressMigration.kMigratedAt));
+        final prevAt = prefs.getString(ProgressMigration.kMigratedAt);
+        if (fixedAt != null) {
+          await prefs.setString(ProgressMigration.kMigratedAt, fixedAt);
+          await prefs.setInt(
+              ProgressMigration.kSchemaVersion, ProgressMigration.targetVersion);
+        } else {
+          // No known migration day anywhere: let the local migration stamp one
+          // (the previous behaviour) rather than leave the boundary null, which
+          // would read every day from the archive.
+          await prefs.remove(ProgressMigration.kSchemaVersion);
+        }
+        if (fixedAt != null && fixedAt != prevAt) {
+          DiagLog.auth('start: migratedAt $prevAt → $fixedAt');
+          screenReloadTick.value++; // screens re-read the corrected boundary
+        }
       } else {
         // First migration uploads EVERYTHING a new device needs: progress,
         // habit definitions, paused days, achievements, xp baseline.

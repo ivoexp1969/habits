@@ -234,7 +234,7 @@ class _SplashScreenState extends State<SplashScreen> {
     // Defer heavy init until AFTER this splash's first frame is painted, so the
     // user sees this lightweight Flutter screen instead of a frozen native one.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      debugPrint('INIT_TIMING: SPLASH_VISIBLE = ${_startupSw.elapsedMilliseconds}ms');
+      if (kDebugMode) debugPrint('INIT_TIMING: SPLASH_VISIBLE = ${_startupSw.elapsedMilliseconds}ms');
       _initialize();
     });
   }
@@ -269,7 +269,7 @@ class _SplashScreenState extends State<SplashScreen> {
           'coffee_prompt_at', launchCount + 2 + Random().nextInt(2));
     }
 
-    debugPrint('INIT_TIMING: CRITICAL_DONE = ${_startupSw.elapsedMilliseconds}ms');
+    if (kDebugMode) debugPrint('INIT_TIMING: CRITICAL_DONE = ${_startupSw.elapsedMilliseconds}ms');
     if (!mounted) return;
     // Instant (no slide/fade) so the splash→Home swap doesn't add a transition
     // delay on top of an already-minimal critical path.
@@ -380,7 +380,7 @@ class _RootNavigationState extends State<RootNavigation>
     // Show Home first, init services after. This fires once the first frame is
     // on screen, so notifications/alarms/ads/IAP never block the UI appearing.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      debugPrint('INIT_TIMING: HOME_VISIBLE = ${_startupSw.elapsedMilliseconds}ms');
+      if (kDebugMode) debugPrint('INIT_TIMING: HOME_VISIBLE = ${_startupSw.elapsedMilliseconds}ms');
       _initBackgroundServices();
       // One-shot "What's new" announcement after an update (no-op otherwise).
       WhatsNewDialog.maybeShow(context);
@@ -488,7 +488,7 @@ class _RootNavigationState extends State<RootNavigation>
       ReviewPromptService.instance.ensureFirstLaunchRecorded(),
     ];
     await Future.wait(tasks);
-    debugPrint('INIT_TIMING: SERVICES_READY = ${_startupSw.elapsedMilliseconds}ms');
+    if (kDebugMode) debugPrint('INIT_TIMING: SERVICES_READY = ${_startupSw.elapsedMilliseconds}ms');
     // Ad-free state is now loaded (init() finished), so we won't nag a payer.
     if (mounted &&
         _showRemoveAdsPrompt &&
@@ -517,8 +517,10 @@ class _RootNavigationState extends State<RootNavigation>
       final localMap = await LocalProgressRepository.instance.load();
       await SyncController.instance
           .start(localMap: localMap, now: AppClock.now());
-      debugPrint(
-          'INIT_TIMING: CLOUD_SYNC_READY = ${_startupSw.elapsedMilliseconds}ms');
+      if (kDebugMode) {
+        debugPrint(
+            'INIT_TIMING: CLOUD_SYNC_READY = ${_startupSw.elapsedMilliseconds}ms');
+      }
     } catch (e) {
       DiagLog.auth('cloud start failed: $e');
     }

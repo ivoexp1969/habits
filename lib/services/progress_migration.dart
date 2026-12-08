@@ -121,6 +121,17 @@ class ProgressMigration {
   /// double-counted (see ProgressService.goalCount).
   static const String kMigratedAt = 'progress_migrated_at';
 
+  /// The migration day to use on an already-migrated profile: the EARLIEST of the
+  /// cloud's recorded day and this device's own, so no post-migration map day is
+  /// ever pushed back into the (frozen, pre-migration) archive. A later local value
+  /// is the symptom of the old re-run bug, which re-stamped it with "today" on
+  /// every online launch. Null when neither is known.
+  static String? resolveMigratedAt(String? cloud, String? local) {
+    if (cloud == null) return local;
+    if (local == null) return cloud;
+    return cloud.compareTo(local) <= 0 ? cloud : local;
+  }
+
   /// Runs the one-time migration if this device has not reached [targetVersion]:
   /// seeds the by-date map from the old habits, stamps the baselines, persists
   /// both, and bumps the flag. Idempotent — a second call is a no-op. Returns
