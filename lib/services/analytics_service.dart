@@ -99,6 +99,12 @@ class AnalyticsService {
 
   // ── Typed events (aggregate only — no PII) ────────────────────────────────
 
+  /// „Покани приятел": приложен код / награда за поканилия / споделяне.
+  Future<void> logReferralRedeemed() => _log('referral_redeemed');
+  Future<void> logReferralRewarded(int count) =>
+      _log('referral_rewarded', {'count': count});
+  Future<void> logReferralShared() => _log('referral_shared');
+
   /// A habit was created. [source] is 'manual' or 'pack'.
   Future<void> habitCreated({
     required bool isAtomic,

@@ -12,6 +12,7 @@ import 'cloud_docs_sync.dart';
 import 'cloud_progress_repository.dart';
 import 'firestore_schema.dart';
 import 'habit_cloud_codec.dart';
+import '../referral_service.dart';
 
 /// Everything a device must carry into a merge — progress AND the definitions,
 /// so a kill right after the switch cannot lose the habits (they are part of the
@@ -247,6 +248,11 @@ class AccountLinker {
     }
     await batch.commit();
   }
+
+  /// „Покани приятел": собственият код + записът „кой ме покани" (извън
+  /// users/{uid}). Грешка тук не спира изтриването на акаунта.
+  Future<void> deleteReferralData(String uid) =>
+      ReferralService(db: db).deleteMyReferralData(uid);
 
   /// Трие самия документ users/{uid}. Само при изтриване на акаунта — НЕ при
   /// сливане на анонимен профил (там deleteUserData се ползва самостоятелно).

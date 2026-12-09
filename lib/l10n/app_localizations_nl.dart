@@ -1741,4 +1741,79 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get adConsentSub =>
       'Wijzig of trek je toestemming voor advertenties op elk moment in.';
+
+  @override
+  String get inviteTitle => 'Nodig een vriend uit';
+
+  @override
+  String get inviteSubtitle =>
+      'Jullie krijgen allebei 30 dagen zonder advertenties';
+
+  @override
+  String get inviteHowTo =>
+      'Je vriend installeert Gewoontes, logt in en voert hier je code in.';
+
+  @override
+  String get inviteYourCode => 'Jouw code';
+
+  @override
+  String get inviteShare => 'Delen';
+
+  @override
+  String get inviteCopied => 'Code gekopieerd';
+
+  @override
+  String inviteJoined(int count, int max) {
+    return 'Vrienden aangemeld: $count van $max';
+  }
+
+  @override
+  String get inviteHaveCode => 'Code van een vriend gekregen?';
+
+  @override
+  String get inviteEnterCode => 'Code van vriend';
+
+  @override
+  String get inviteApply => 'Toepassen';
+
+  @override
+  String get inviteSuccess => 'Klaar! 30 dagen zonder advertenties.';
+
+  @override
+  String get inviteInvalid => 'Deze code bestaat niet';
+
+  @override
+  String get inviteOwn => 'Dat is je eigen code';
+
+  @override
+  String get inviteAlready => 'Je hebt al een code van een vriend gebruikt';
+
+  @override
+  String get inviteNotNew =>
+      'Vriendencodes gelden alleen voor accounts van de laatste 30 dagen';
+
+  @override
+  String get inviteError => 'Er ging iets mis. Probeer het opnieuw.';
+
+  @override
+  String get inviteLogin =>
+      'Log in om vrienden uit te nodigen en beloningen te krijgen.';
+
+  @override
+  String get inviteSignIn => 'Inloggen';
+
+  @override
+  String inviteShareText(String code, String url) {
+    return 'Ik volg mijn gewoontes met Gewoontes. Installeer het en voer mijn code $code in bij Instellingen → Nodig een vriend uit — we krijgen allebei 30 dagen zonder advertenties. $url';
+  }
+
+  @override
+  String inviteReward(int days) {
+    return 'Een vriend deed mee met jouw code: +$days dagen zonder advertenties!';
+  }
+
+  @override
+  String adFreeUntilLine(String date) {
+    return 'Geen advertenties tot $date';
+  }
 }

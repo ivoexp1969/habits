@@ -161,6 +161,8 @@ class CloudAccountService {
       throw FirebaseAuthException(code: 'requires-recent-login');
     }
     if (uid != null) {
+      // „Покани приятел": кодът се чете от meta/referral → ПРЕДИ deleteUserData.
+      await linker.deleteReferralData(uid);
       await linker.deleteUserData(uid);
       // Основният документ users/{uid} (профил/настройки/стария blob) —
       // deleteUserData трие само подколекциите.

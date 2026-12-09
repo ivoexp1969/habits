@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,6 +27,7 @@ import '../services/purchase_service.dart';
 import '../services/theme_service.dart';
 import '../widgets/cross_promo_card.dart';
 import '../widgets/music_toggle_button.dart';
+import 'invite_friend_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -243,7 +245,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // ── Standalone card on top (not collapsible) ──
           _Section(
             label: l10n.sectionAds,
-            child: _premiumCard(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _premiumCard(),
+                const SizedBox(height: 8),
+                _inviteTile(),
+              ],
+            ),
           ),
           const SizedBox(height: 4),
 
@@ -613,7 +622,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
     final price = PurchaseService.instance.removeAdsPrice;
-    if (_isAdFree) {
+    final tempUntil = PurchaseService.instance.adFreeUntil;
+    if (PurchaseService.instance.isPermanentlyAdFree) {
       return Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
@@ -673,6 +683,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
           l10n.adsRemoveSupport,
           style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
         ),
+        if (tempUntil != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            l10n.adFreeUntilLine(DateFormat.yMMMd(
+                    Localizations.localeOf(context).toLanguageTag())
+                .format(tempUntil)),
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.primary),
+          ),
+        ],
         const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
@@ -703,6 +725,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// „Покани приятел" — 30 дни без реклами за двамата.
+  Widget _inviteTile() {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.primaryContainer.withValues(alpha: 0.5),
+      borderRadius: BorderRadius.circular(12),
+      child: ListTile(
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        leading: const Text('🎁', style: TextStyle(fontSize: 22)),
+        title: Text(l10n.inviteTitle,
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(l10n.inviteSubtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const InviteFriendScreen()),
+        ),
+      ),
     );
   }
 

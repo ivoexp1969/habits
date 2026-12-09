@@ -3189,6 +3189,132 @@ abstract class AppLocalizations {
   /// In bg, this message translates to:
   /// **'Промени или оттегли съгласието си за реклами по всяко време.'**
   String get adConsentSub;
+
+  /// No description provided for @inviteTitle.
+  ///
+  /// In bg, this message translates to:
+  /// **'Покани приятел'**
+  String get inviteTitle;
+
+  /// No description provided for @inviteSubtitle.
+  ///
+  /// In bg, this message translates to:
+  /// **'Двамата получавате 30 дни без реклами'**
+  String get inviteSubtitle;
+
+  /// No description provided for @inviteHowTo.
+  ///
+  /// In bg, this message translates to:
+  /// **'Приятелят ти инсталира Навици, влиза в акаунт и въвежда кода ти тук.'**
+  String get inviteHowTo;
+
+  /// No description provided for @inviteYourCode.
+  ///
+  /// In bg, this message translates to:
+  /// **'Твоят код'**
+  String get inviteYourCode;
+
+  /// No description provided for @inviteShare.
+  ///
+  /// In bg, this message translates to:
+  /// **'Сподели'**
+  String get inviteShare;
+
+  /// No description provided for @inviteCopied.
+  ///
+  /// In bg, this message translates to:
+  /// **'Кодът е копиран'**
+  String get inviteCopied;
+
+  /// No description provided for @inviteJoined.
+  ///
+  /// In bg, this message translates to:
+  /// **'Присъединени приятели: {count} от {max}'**
+  String inviteJoined(int count, int max);
+
+  /// No description provided for @inviteHaveCode.
+  ///
+  /// In bg, this message translates to:
+  /// **'Имаш код от приятел?'**
+  String get inviteHaveCode;
+
+  /// No description provided for @inviteEnterCode.
+  ///
+  /// In bg, this message translates to:
+  /// **'Кодът на приятеля'**
+  String get inviteEnterCode;
+
+  /// No description provided for @inviteApply.
+  ///
+  /// In bg, this message translates to:
+  /// **'Приложи'**
+  String get inviteApply;
+
+  /// No description provided for @inviteSuccess.
+  ///
+  /// In bg, this message translates to:
+  /// **'Готово! 30 дни без реклами.'**
+  String get inviteSuccess;
+
+  /// No description provided for @inviteInvalid.
+  ///
+  /// In bg, this message translates to:
+  /// **'Няма такъв код'**
+  String get inviteInvalid;
+
+  /// No description provided for @inviteOwn.
+  ///
+  /// In bg, this message translates to:
+  /// **'Това е твоят собствен код'**
+  String get inviteOwn;
+
+  /// No description provided for @inviteAlready.
+  ///
+  /// In bg, this message translates to:
+  /// **'Вече си използвал код от приятел'**
+  String get inviteAlready;
+
+  /// No description provided for @inviteNotNew.
+  ///
+  /// In bg, this message translates to:
+  /// **'Кодът важи само за акаунти, създадени през последните 30 дни'**
+  String get inviteNotNew;
+
+  /// No description provided for @inviteError.
+  ///
+  /// In bg, this message translates to:
+  /// **'Нещо се обърка. Опитай пак.'**
+  String get inviteError;
+
+  /// No description provided for @inviteLogin.
+  ///
+  /// In bg, this message translates to:
+  /// **'Влез в акаунт, за да каниш приятели и да получаваш награди.'**
+  String get inviteLogin;
+
+  /// No description provided for @inviteSignIn.
+  ///
+  /// In bg, this message translates to:
+  /// **'Вход'**
+  String get inviteSignIn;
+
+  /// No description provided for @inviteShareText.
+  ///
+  /// In bg, this message translates to:
+  /// **'Следя навиците си с Навици. Инсталирай го и въведи кода ми {code} в Настройки → Покани приятел — и двамата получаваме 30 дни без реклами. {url}'**
+  String inviteShareText(String code, String url);
+
+  /// No description provided for @inviteReward.
+  ///
+  /// In bg, this message translates to:
+  /// **'Приятел се присъедини с твоя код: +{days} дни без реклами!'**
+  String inviteReward(int days);
+
+  /// No description provided for @adFreeUntilLine.
+  ///
+  /// In bg, this message translates to:
+  /// **'Без реклами до {date}'**
+  String adFreeUntilLine(String date);
 }
 
 class _AppLocalizationsDelegate

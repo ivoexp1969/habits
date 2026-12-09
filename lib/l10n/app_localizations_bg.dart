@@ -1728,4 +1728,78 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get adConsentSub =>
       'Промени или оттегли съгласието си за реклами по всяко време.';
+
+  @override
+  String get inviteTitle => 'Покани приятел';
+
+  @override
+  String get inviteSubtitle => 'Двамата получавате 30 дни без реклами';
+
+  @override
+  String get inviteHowTo =>
+      'Приятелят ти инсталира Навици, влиза в акаунт и въвежда кода ти тук.';
+
+  @override
+  String get inviteYourCode => 'Твоят код';
+
+  @override
+  String get inviteShare => 'Сподели';
+
+  @override
+  String get inviteCopied => 'Кодът е копиран';
+
+  @override
+  String inviteJoined(int count, int max) {
+    return 'Присъединени приятели: $count от $max';
+  }
+
+  @override
+  String get inviteHaveCode => 'Имаш код от приятел?';
+
+  @override
+  String get inviteEnterCode => 'Кодът на приятеля';
+
+  @override
+  String get inviteApply => 'Приложи';
+
+  @override
+  String get inviteSuccess => 'Готово! 30 дни без реклами.';
+
+  @override
+  String get inviteInvalid => 'Няма такъв код';
+
+  @override
+  String get inviteOwn => 'Това е твоят собствен код';
+
+  @override
+  String get inviteAlready => 'Вече си използвал код от приятел';
+
+  @override
+  String get inviteNotNew =>
+      'Кодът важи само за акаунти, създадени през последните 30 дни';
+
+  @override
+  String get inviteError => 'Нещо се обърка. Опитай пак.';
+
+  @override
+  String get inviteLogin =>
+      'Влез в акаунт, за да каниш приятели и да получаваш награди.';
+
+  @override
+  String get inviteSignIn => 'Вход';
+
+  @override
+  String inviteShareText(String code, String url) {
+    return 'Следя навиците си с Навици. Инсталирай го и въведи кода ми $code в Настройки → Покани приятел — и двамата получаваме 30 дни без реклами. $url';
+  }
+
+  @override
+  String inviteReward(int days) {
+    return 'Приятел се присъедини с твоя код: +$days дни без реклами!';
+  }
+
+  @override
+  String adFreeUntilLine(String date) {
+    return 'Без реклами до $date';
+  }
 }

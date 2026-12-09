@@ -18,12 +18,31 @@ class PurchaseService {
   static const String kRemoveAdsProductId = 'remove_ads';
   static const String _adsRemovedKey = 'ads_removed';
 
-  final InAppPurchase _iap = InAppPurchase.instance;
+  // Мързеливо: създаването на InAppPurchase отваря връзка с магазина —
+  // да не става, преди реално да ни трябва (и в тестовете).
+  InAppPurchase get _iap => InAppPurchase.instance;
   StreamSubscription<List<PurchaseDetails>>? _sub;
 
   // ── Ad-free state ───────────────────────────────────────────────
+  /// Постоянно без реклами (покупка или стар „premium" флаг).
   bool _adFree = false;
-  bool get isAdFree => _adFree;
+
+  /// Временно без реклами до тази дата („Покани приятел"). null = няма.
+  DateTime? _adFreeUntil;
+  static const String _adFreeUntilKey = 'ad_free_until';
+  Timer? _expiryTimer;
+
+  bool get _temporaryActive =>
+      _adFreeUntil != null && DateTime.now().isBefore(_adFreeUntil!);
+
+  /// Без реклами сега — постоянно ИЛИ временно.
+  bool get isAdFree => _adFree || _temporaryActive;
+
+  /// Само купеното (постоянно) — за картата „Премахни рекламите".
+  bool get isPermanentlyAdFree => _adFree;
+
+  /// Крайна дата на временното „без реклами", ако е активно.
+  DateTime? get adFreeUntil => _temporaryActive ? _adFreeUntil : null;
 
   /// Notifies the UI (banner + buttons) when ads get removed so it can hide
   /// them without a manual refresh.
@@ -44,13 +63,53 @@ class PurchaseService {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _adFree = _readAdFree(prefs);
-    adFreeNotifier.value = _adFree;
+    _adFreeUntil = _readAdFreeUntil(prefs);
+    _publish();
   }
 
   Future<void> refresh() async {
     final prefs = await SharedPreferences.getInstance();
     _adFree = _readAdFree(prefs);
-    adFreeNotifier.value = _adFree;
+    _adFreeUntil = _readAdFreeUntil(prefs);
+    _publish();
+  }
+
+  DateTime? _readAdFreeUntil(SharedPreferences prefs) {
+    final s = prefs.getString(_adFreeUntilKey);
+    return s == null ? null : DateTime.tryParse(s);
+  }
+
+  /// Обновява нотификатора и насрочва връщането на рекламите при изтичане.
+  void _publish() {
+    adFreeNotifier.value = isAdFree;
+    _expiryTimer?.cancel();
+    _expiryTimer = null;
+    if (!_adFree && _temporaryActive) {
+      _expiryTimer = Timer(
+        _adFreeUntil!.difference(DateTime.now()) + const Duration(seconds: 1),
+        _publish,
+      );
+    }
+  }
+
+  /// „Покани приятел": [days] дни без реклами, трупат се върху вече активните.
+  /// Връща новата крайна дата.
+  Future<DateTime> grantAdFreeDays(int days) async {
+    final now = DateTime.now();
+    final base = _temporaryActive ? _adFreeUntil! : now;
+    return extendAdFreeUntil(base.add(Duration(days: days)));
+  }
+
+  /// Удължава временното „без реклами" до [until], ако е по-късно от текущото
+  /// (възстановяване от акаунта на друг телефон). Връща действащата дата.
+  Future<DateTime> extendAdFreeUntil(DateTime until) async {
+    if (_adFreeUntil == null || until.isAfter(_adFreeUntil!)) {
+      _adFreeUntil = until;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_adFreeUntilKey, until.toIso8601String());
+    }
+    _publish();
+    return _adFreeUntil!;
   }
 
   // Ads are off if removed via purchase, OR if the user previously held the
@@ -133,7 +192,7 @@ class PurchaseService {
 
   Future<void> _grantAdFree() async {
     _adFree = true;
-    adFreeNotifier.value = true;
+    _publish();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_adsRemovedKey, true);
   }
@@ -153,5 +212,6 @@ class PurchaseService {
 
   void dispose() {
     _sub?.cancel();
+    _expiryTimer?.cancel();
   }
 }

@@ -1733,4 +1733,77 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get adConsentSub =>
       'Change or withdraw your consent for ads at any time.';
+
+  @override
+  String get inviteTitle => 'Invite a friend';
+
+  @override
+  String get inviteSubtitle => 'You both get 30 days without ads';
+
+  @override
+  String get inviteHowTo =>
+      'Your friend installs Habits, signs in and enters your code here.';
+
+  @override
+  String get inviteYourCode => 'Your code';
+
+  @override
+  String get inviteShare => 'Share';
+
+  @override
+  String get inviteCopied => 'Code copied';
+
+  @override
+  String inviteJoined(int count, int max) {
+    return 'Friends joined: $count of $max';
+  }
+
+  @override
+  String get inviteHaveCode => 'Got a code from a friend?';
+
+  @override
+  String get inviteEnterCode => 'Friend\'s code';
+
+  @override
+  String get inviteApply => 'Apply';
+
+  @override
+  String get inviteSuccess => 'Done! 30 days without ads.';
+
+  @override
+  String get inviteInvalid => 'This code doesn\'t exist';
+
+  @override
+  String get inviteOwn => 'That\'s your own code';
+
+  @override
+  String get inviteAlready => 'You have already used a friend\'s code';
+
+  @override
+  String get inviteNotNew =>
+      'Friend codes are only for accounts created in the last 30 days';
+
+  @override
+  String get inviteError => 'Something went wrong. Please try again.';
+
+  @override
+  String get inviteLogin => 'Sign in to invite friends and get rewards.';
+
+  @override
+  String get inviteSignIn => 'Sign in';
+
+  @override
+  String inviteShareText(String code, String url) {
+    return 'I track my habits with Habits. Install it and enter my code $code in Settings → Invite a friend — we both get 30 days without ads. $url';
+  }
+
+  @override
+  String inviteReward(int days) {
+    return 'A friend joined with your code: +$days days without ads!';
+  }
+
+  @override
+  String adFreeUntilLine(String date) {
+    return 'No ads until $date';
+  }
 }

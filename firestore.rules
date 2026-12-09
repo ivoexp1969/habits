@@ -26,6 +26,52 @@ service cloud.firestore {
         allow read, write: if isOwner(uid);
       }
     }
+    // ─────────────────── ПОКАНИ ПРИЯТЕЛ (30 дни без реклами) ───────────────────
+    // referral_codes/{code} → { uid, createdAt }: кодът на поканилия.
+    //  • GET по точен код за всеки влязъл; LIST забранен.
+    //  • CREATE само за себе си (неанонимен); без промяна; изтриване от собственика
+    //    (при изтриване на акаунта).
+    match /referral_codes/{code} {
+      function realUser() {
+        return request.auth != null
+            && request.auth.token.firebase.sign_in_provider != 'anonymous';
+      }
+      allow get: if request.auth != null;
+      allow list: if false;
+      allow create: if realUser()
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
+    // referrals/{inviteeUid} → { referrerUid, code, createdAt }: по ЕДИН на поканен.
+    //  • CREATE само от самия поканен, с валиден чужд код (проверка през get()).
+    //  • UPDATE забранен → втори код не може да се приложи.
+    //  • GET: поканеният; LIST: само поканилият, филтрирано по неговия uid
+    //    (за броене на наградите в клиента).
+    //  • DELETE: поканеният (при изтриване на акаунта).
+    match /referrals/{inviteeUid} {
+      function realUser() {
+        return request.auth != null
+            && request.auth.token.firebase.sign_in_provider != 'anonymous';
+      }
+      allow create: if realUser()
+        && request.auth.uid == inviteeUid
+        && request.resource.data.keys().hasOnly(['referrerUid', 'code', 'createdAt'])
+        && request.resource.data.referrerUid is string
+        && request.resource.data.referrerUid != request.auth.uid
+        && request.resource.data.code is string
+        && request.resource.data.createdAt == request.time
+        && get(/databases/$(database)/documents/referral_codes/$(request.resource.data.code)).data.uid
+             == request.resource.data.referrerUid;
+      allow get: if request.auth != null && request.auth.uid == inviteeUid;
+      allow list: if request.auth != null && resource.data.referrerUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if request.auth != null && request.auth.uid == inviteeUid;
+    }
+
     // Everything else denied by default.
   }
 }

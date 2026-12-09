@@ -35,6 +35,7 @@ import 'services/theme_service.dart';
 import 'services/interstitial_ad_service.dart';
 import 'widgets/banner_ad_widget.dart';
 import 'widgets/whats_new_dialog.dart';
+import 'services/referral_service.dart';
 
 /// Whether to show the "remove ads for a coffee" prompt above the banner this
 /// session (set once at startup — every 3rd launch). The banner is independent.
@@ -377,6 +378,7 @@ class _RootNavigationState extends State<RootNavigation>
     // Облачен download (напр. след вход) → презареди екраните, за да се видят
     // синхронизираните навици + прогрес (цял период + днес) без рестарт.
     screenReloadTick.addListener(_onCloudSynced);
+    ReferralService.instance.pendingRewardDays.addListener(_onReferralReward);
     // Show Home first, init services after. This fires once the first frame is
     // on screen, so notifications/alarms/ads/IAP never block the UI appearing.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -392,7 +394,20 @@ class _RootNavigationState extends State<RootNavigation>
     WidgetsBinding.instance.removeObserver(this);
     _midnightTimer?.cancel();
     screenReloadTick.removeListener(_onCloudSynced);
+    ReferralService.instance.pendingRewardDays
+        .removeListener(_onReferralReward);
     super.dispose();
+  }
+
+  /// „Покани приятел": приятел използва кода → съобщение с наградата.
+  void _onReferralReward() {
+    final days = ReferralService.instance.pendingRewardDays.value;
+    if (days <= 0 || !mounted) return;
+    ReferralService.instance.pendingRewardDays.value = 0;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      duration: const Duration(seconds: 5),
+      content: Text(AppLocalizations.of(context).inviteReward(days)),
+    ));
   }
 
   /// (Re)arms [_midnightTimer] for the next local midnight (+5s cushion so the
@@ -517,6 +532,8 @@ class _RootNavigationState extends State<RootNavigation>
       final localMap = await LocalProgressRepository.instance.load();
       await SyncController.instance
           .start(localMap: localMap, now: AppClock.now());
+      // „Покани приятел": награди за поканилия + възстановяване от акаунта.
+      unawaited(ReferralService.instance.syncRewards());
       if (kDebugMode) {
         debugPrint(
             'INIT_TIMING: CLOUD_SYNC_READY = ${_startupSw.elapsedMilliseconds}ms');
@@ -570,7 +587,11 @@ class _RootNavigationState extends State<RootNavigation>
     // no-op once sync is up.
     if (!SyncController.instance.hasStarted) {
       unawaited(_startCloudSync());
+    } else {
+      unawaited(ReferralService.instance.syncRewards());
     }
+    // Временното „без реклами" може да е изтекло, докато app-ът е спал.
+    unawaited(PurchaseService.instance.refresh());
     await _refreshForToday(force: false);
   }
 
