@@ -105,6 +105,14 @@ class AnalyticsService {
       _log('referral_rewarded', {'count': count});
   Future<void> logReferralShared() => _log('referral_shared');
 
+  /// Pro: показан екран за плащане (откъде) и покупка (пакет + откъде).
+  Future<void> logPaywallShown(String source) =>
+      _log('paywall_shown', {'source': source});
+  Future<void> logProPurchased(String package, String source) =>
+      _log('pro_purchased', {'package': package, 'source': source});
+  Future<void> logHabitLimitHit(int count) =>
+      _log('habit_limit_hit', {'habit_count': count});
+
   /// A habit was created. [source] is 'manual' or 'pack'.
   Future<void> habitCreated({
     required bool isAtomic,

@@ -28,6 +28,7 @@ import '../services/theme_service.dart';
 import '../widgets/cross_promo_card.dart';
 import '../widgets/music_toggle_button.dart';
 import 'invite_friend_screen.dart';
+import 'paywall_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -645,7 +646,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    l10n.adsRemovedTitle,
+                    PurchaseService.instance.isPaidPro
+                        ? l10n.proActiveTitle
+                        : l10n.adsRemovedTitle,
                     style: TextStyle(
                         fontWeight: FontWeight.w700, color: scheme.primary),
                   ),
@@ -662,16 +665,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
     }
 
+    final store = PurchaseService.instance;
+    final dateFmt =
+        DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag());
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            const Text('☕', style: TextStyle(fontSize: 18)),
+            const Text('⭐', style: TextStyle(fontSize: 18)),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                l10n.adFreeShort,
+                l10n.proTitle,
                 style: TextStyle(
                     fontWeight: FontWeight.w700, color: scheme.onSurface),
               ),
@@ -680,26 +686,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          l10n.adsRemoveSupport,
+          l10n.proSubtitle,
           style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
         ),
         if (tempUntil != null) ...[
           const SizedBox(height: 6),
           Text(
-            l10n.adFreeUntilLine(DateFormat.yMMMd(
-                    Localizations.localeOf(context).toLanguageTag())
-                .format(tempUntil)),
+            l10n.proUntilLine(dateFmt.format(tempUntil)),
             style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: scheme.primary),
           ),
         ],
+        if (store.isGrandfathered) ...[
+          const SizedBox(height: 6),
+          Text(
+            l10n.proGrandfathered,
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          ),
+        ],
         const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
           child: FilledButton(
-            onPressed: _removeAds,
+            onPressed: () => PaywallScreen.open(context, source: 'settings'),
             style: FilledButton.styleFrom(
               backgroundColor: scheme.primary,
               foregroundColor: scheme.onPrimary,
@@ -707,17 +718,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   borderRadius: BorderRadius.circular(10)),
             ),
             child: Text(
-              // Show the real store price when it has loaded (e.g. "· 1,99 €").
-              price == null
-                  ? l10n.removeAdsCoffee
-                  : '${l10n.removeAdsCoffee} · $price',
-              textAlign: TextAlign.center,
+              l10n.proGetButton,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ),
-        // Non-consumable purchases must be restorable on a new device /
-        // reinstall — Google Play policy requires an explicit way to do it.
+        // Старите потребители могат и само да махнат рекламите (старата цена).
+        if (store.isGrandfathered && price != null)
+          Center(
+            child: TextButton(
+              onPressed: _removeAds,
+              child: Text(l10n.proLegacyRemoveAds(price)),
+            ),
+          ),
+        // Магазините изискват видим начин за възстановяване на покупки.
         Center(
           child: TextButton(
             onPressed: _restorePurchases,
@@ -728,7 +742,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// „Покани приятел" — 30 дни без реклами за двамата.
+  /// „Покани приятел" — 30 дни Pro за двамата.
   Widget _inviteTile() {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;

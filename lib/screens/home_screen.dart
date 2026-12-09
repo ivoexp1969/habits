@@ -31,6 +31,8 @@ import '../services/xp_service.dart';
 import '../widgets/habit_circles_view.dart';
 import '../widgets/music_toggle_button.dart';
 import '../widgets/streak_share.dart';
+import '../services/purchase_service.dart';
+import 'paywall_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -699,6 +701,8 @@ class HomeScreenState extends State<HomeScreen> {
     }
 
     if (!mounted) return;
+    if (!await _ensureCanAdd(toAdd.length)) return;
+    if (!mounted) return;
     setState(() => _habits.addAll(toAdd));
     _saveHabits();
     for (final h in toAdd) {
@@ -743,8 +747,40 @@ class HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// Pro: безплатно до [PurchaseService.freeHabitLimit] активни навика (старите
+  /// потребители и Pro — без лимит). Над лимита → обяснение + екран за Pro.
+  Future<bool> _ensureCanAdd(int adding) async {
+    final store = PurchaseService.instance;
+    if (store.canAddHabits(_active.length, adding)) return true;
+    AnalyticsService.instance.logHabitLimitHit(_active.length);
+    final l10n = AppLocalizations.of(context);
+    const limit = PurchaseService.freeHabitLimit;
+    final goPro = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.proLimitTitle(limit)),
+        content: Text(l10n.proLimitBody(limit)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.proLater),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.proGetButton),
+          ),
+        ],
+      ),
+    );
+    if (goPro == true && mounted) {
+      await PaywallScreen.open(context, source: 'limit');
+    }
+    return mounted && store.canAddHabits(_active.length, adding);
+  }
+
   // ── Add / Edit / Delete dialogs ─────────────────────────────────
   Future<void> _showAddHabitDialog() async {
+    if (!await _ensureCanAdd(1)) return;
     _nameController.clear();
     _timesPerDayController.text = '1';
     _identityController.clear();

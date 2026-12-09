@@ -3199,7 +3199,7 @@ abstract class AppLocalizations {
   /// No description provided for @inviteSubtitle.
   ///
   /// In bg, this message translates to:
-  /// **'Двамата получавате 30 дни без реклами'**
+  /// **'Двамата получавате 30 дни Pro'**
   String get inviteSubtitle;
 
   /// No description provided for @inviteHowTo.
@@ -3253,7 +3253,7 @@ abstract class AppLocalizations {
   /// No description provided for @inviteSuccess.
   ///
   /// In bg, this message translates to:
-  /// **'Готово! 30 дни без реклами.'**
+  /// **'Готово! Имаш 30 дни Pro.'**
   String get inviteSuccess;
 
   /// No description provided for @inviteInvalid.
@@ -3301,13 +3301,13 @@ abstract class AppLocalizations {
   /// No description provided for @inviteShareText.
   ///
   /// In bg, this message translates to:
-  /// **'Следя навиците си с Навици. Инсталирай го и въведи кода ми {code} в Настройки → Покани приятел — и двамата получаваме 30 дни без реклами. {url}'**
+  /// **'Следя навиците си с Навици. Инсталирай го и въведи кода ми {code} в Настройки → Покани приятел — и двамата получаваме 30 дни Pro. {url}'**
   String inviteShareText(String code, String url);
 
   /// No description provided for @inviteReward.
   ///
   /// In bg, this message translates to:
-  /// **'Приятел се присъедини с твоя код: +{days} дни без реклами!'**
+  /// **'Приятел се присъедини с твоя код: +{days} дни Pro!'**
   String inviteReward(int days);
 
   /// No description provided for @adFreeUntilLine.
@@ -3315,6 +3315,162 @@ abstract class AppLocalizations {
   /// In bg, this message translates to:
   /// **'Без реклами до {date}'**
   String adFreeUntilLine(String date);
+
+  /// No description provided for @proTitle.
+  ///
+  /// In bg, this message translates to:
+  /// **'Навици Pro'**
+  String get proTitle;
+
+  /// No description provided for @proSubtitle.
+  ///
+  /// In bg, this message translates to:
+  /// **'Неограничени навици и без реклами'**
+  String get proSubtitle;
+
+  /// No description provided for @proFeatureUnlimited.
+  ///
+  /// In bg, this message translates to:
+  /// **'Неограничен брой навици'**
+  String get proFeatureUnlimited;
+
+  /// No description provided for @proFeatureNoAds.
+  ///
+  /// In bg, this message translates to:
+  /// **'Без реклами'**
+  String get proFeatureNoAds;
+
+  /// No description provided for @proFeatureSupport.
+  ///
+  /// In bg, this message translates to:
+  /// **'Подкрепяш независим разработчик'**
+  String get proFeatureSupport;
+
+  /// No description provided for @proMonthly.
+  ///
+  /// In bg, this message translates to:
+  /// **'Месечен'**
+  String get proMonthly;
+
+  /// No description provided for @proYearly.
+  ///
+  /// In bg, this message translates to:
+  /// **'Годишен'**
+  String get proYearly;
+
+  /// No description provided for @proLifetime.
+  ///
+  /// In bg, this message translates to:
+  /// **'Завинаги'**
+  String get proLifetime;
+
+  /// No description provided for @proPriceMonth.
+  ///
+  /// In bg, this message translates to:
+  /// **'{price} / месец'**
+  String proPriceMonth(String price);
+
+  /// No description provided for @proPriceYear.
+  ///
+  /// In bg, this message translates to:
+  /// **'{price} / година'**
+  String proPriceYear(String price);
+
+  /// No description provided for @proPriceOnce.
+  ///
+  /// In bg, this message translates to:
+  /// **'{price} еднократно'**
+  String proPriceOnce(String price);
+
+  /// No description provided for @proBestValue.
+  ///
+  /// In bg, this message translates to:
+  /// **'Най-изгодно'**
+  String get proBestValue;
+
+  /// No description provided for @proContinue.
+  ///
+  /// In bg, this message translates to:
+  /// **'Продължи'**
+  String get proContinue;
+
+  /// No description provided for @proGetButton.
+  ///
+  /// In bg, this message translates to:
+  /// **'Вземи Pro'**
+  String get proGetButton;
+
+  /// No description provided for @proGetAction.
+  ///
+  /// In bg, this message translates to:
+  /// **'Pro'**
+  String get proGetAction;
+
+  /// No description provided for @proUnavailable.
+  ///
+  /// In bg, this message translates to:
+  /// **'Плащанията още не са налични. Опитай по-късно.'**
+  String get proUnavailable;
+
+  /// No description provided for @proActiveTitle.
+  ///
+  /// In bg, this message translates to:
+  /// **'Имаш Pro'**
+  String get proActiveTitle;
+
+  /// No description provided for @proThanks.
+  ///
+  /// In bg, this message translates to:
+  /// **'Благодарим за подкрепата!'**
+  String get proThanks;
+
+  /// No description provided for @proLimitTitle.
+  ///
+  /// In bg, this message translates to:
+  /// **'Достигна {limit} навика'**
+  String proLimitTitle(int limit);
+
+  /// No description provided for @proLimitBody.
+  ///
+  /// In bg, this message translates to:
+  /// **'Безплатната версия е до {limit} навика. С Pro добавяш колкото искаш и без реклами.'**
+  String proLimitBody(int limit);
+
+  /// No description provided for @proLater.
+  ///
+  /// In bg, this message translates to:
+  /// **'По-късно'**
+  String get proLater;
+
+  /// No description provided for @proPromptSnack.
+  ///
+  /// In bg, this message translates to:
+  /// **'Без реклами и без лимит на навиците — вземи Pro'**
+  String get proPromptSnack;
+
+  /// No description provided for @proTerms.
+  ///
+  /// In bg, this message translates to:
+  /// **'Абонаментът се подновява автоматично, докато не го спреш от Google Play или App Store. „Завинаги\" е еднократно плащане.'**
+  String get proTerms;
+
+  /// No description provided for @proLegacyRemoveAds.
+  ///
+  /// In bg, this message translates to:
+  /// **'Само без реклами · {price}'**
+  String proLegacyRemoveAds(String price);
+
+  /// No description provided for @proUntilLine.
+  ///
+  /// In bg, this message translates to:
+  /// **'Pro до {date}'**
+  String proUntilLine(String date);
+
+  /// No description provided for @proGrandfathered.
+  ///
+  /// In bg, this message translates to:
+  /// **'Като стар потребител имаш неограничени навици безплатно.'**
+  String get proGrandfathered;
 }
 
 class _AppLocalizationsDelegate

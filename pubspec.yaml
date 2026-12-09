@@ -20,7 +20,7 @@ dependencies:
   shared_preferences: ^2.5.3
   timezone: ^0.10.1
   google_mobile_ads: ^9.0.0
-  in_app_purchase: ^3.3.0
+  purchases_flutter: ^10.19.3
   audioplayers: ^6.7.1
   confetti: ^0.8.0
   file_picker: ^8.3.7

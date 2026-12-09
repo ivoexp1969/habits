@@ -1738,7 +1738,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inviteTitle => 'Invite a friend';
 
   @override
-  String get inviteSubtitle => 'You both get 30 days without ads';
+  String get inviteSubtitle => 'You both get 30 days of Pro';
 
   @override
   String get inviteHowTo =>
@@ -1768,7 +1768,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inviteApply => 'Apply';
 
   @override
-  String get inviteSuccess => 'Done! 30 days without ads.';
+  String get inviteSuccess => 'Done! You have 30 days of Pro.';
 
   @override
   String get inviteInvalid => 'This code doesn\'t exist';
@@ -1794,16 +1794,111 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String inviteShareText(String code, String url) {
-    return 'I track my habits with Habits. Install it and enter my code $code in Settings → Invite a friend — we both get 30 days without ads. $url';
+    return 'I track my habits with Habits. Install it and enter my code $code in Settings → Invite a friend — we both get 30 days of Pro. $url';
   }
 
   @override
   String inviteReward(int days) {
-    return 'A friend joined with your code: +$days days without ads!';
+    return 'A friend joined with your code: +$days days of Pro!';
   }
 
   @override
   String adFreeUntilLine(String date) {
     return 'No ads until $date';
   }
+
+  @override
+  String get proTitle => 'Habits Pro';
+
+  @override
+  String get proSubtitle => 'Unlimited habits and no ads';
+
+  @override
+  String get proFeatureUnlimited => 'Unlimited number of habits';
+
+  @override
+  String get proFeatureNoAds => 'No ads';
+
+  @override
+  String get proFeatureSupport => 'You support an independent developer';
+
+  @override
+  String get proMonthly => 'Monthly';
+
+  @override
+  String get proYearly => 'Yearly';
+
+  @override
+  String get proLifetime => 'Lifetime';
+
+  @override
+  String proPriceMonth(String price) {
+    return '$price / month';
+  }
+
+  @override
+  String proPriceYear(String price) {
+    return '$price / year';
+  }
+
+  @override
+  String proPriceOnce(String price) {
+    return '$price one-time';
+  }
+
+  @override
+  String get proBestValue => 'Best value';
+
+  @override
+  String get proContinue => 'Continue';
+
+  @override
+  String get proGetButton => 'Get Pro';
+
+  @override
+  String get proGetAction => 'Pro';
+
+  @override
+  String get proUnavailable =>
+      'Purchases are not available yet. Please try later.';
+
+  @override
+  String get proActiveTitle => 'You have Pro';
+
+  @override
+  String get proThanks => 'Thank you for your support!';
+
+  @override
+  String proLimitTitle(int limit) {
+    return 'You reached $limit habits';
+  }
+
+  @override
+  String proLimitBody(int limit) {
+    return 'The free version allows up to $limit habits. With Pro you can add as many as you like, with no ads.';
+  }
+
+  @override
+  String get proLater => 'Later';
+
+  @override
+  String get proPromptSnack => 'No ads and no habit limit — get Pro';
+
+  @override
+  String get proTerms =>
+      'Subscriptions renew automatically until you cancel them in Google Play or the App Store. Lifetime is a one-time payment.';
+
+  @override
+  String proLegacyRemoveAds(String price) {
+    return 'Remove ads only · $price';
+  }
+
+  @override
+  String proUntilLine(String date) {
+    return 'Pro until $date';
+  }
+
+  @override
+  String get proGrandfathered =>
+      'As an early user you have unlimited habits for free.';
 }

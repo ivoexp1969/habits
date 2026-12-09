@@ -182,6 +182,7 @@ class ReferralService {
     if (u == null) return 0;
     try {
       final stateRef = _stateRef(u.uid);
+      await syncGrandfather(u.uid);
 
       // Възстановяване: датата от акаунта, ако е по-късна от локалната.
       final saved = (await stateRef.get()).data()?['adFreeUntil'];
@@ -219,6 +220,23 @@ class ReferralService {
     } catch (e) {
       debugPrint('ReferralService.syncRewards error: $e');
       return 0;
+    }
+  }
+
+  /// Pro: „стар потребител" следва акаунта (users/{uid}/meta/pro), за да не
+  /// загуби неограничените навици на нов телефон / след преинсталация.
+  Future<void> syncGrandfather(String uid) async {
+    final store = PurchaseService.instance;
+    final ref = _db.doc('users/$uid/meta/pro');
+    try {
+      final remote = (await ref.get()).data()?['grandfathered'] == true;
+      if (store.isGrandfathered && !remote) {
+        await ref.set({'grandfathered': true}, SetOptions(merge: true));
+      } else if (!store.isGrandfathered && remote) {
+        await store.adoptGrandfather();
+      }
+    } catch (e) {
+      debugPrint('ReferralService.syncGrandfather error: $e');
     }
   }
 

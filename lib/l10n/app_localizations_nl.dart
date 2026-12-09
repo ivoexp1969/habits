@@ -1746,8 +1746,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get inviteTitle => 'Nodig een vriend uit';
 
   @override
-  String get inviteSubtitle =>
-      'Jullie krijgen allebei 30 dagen zonder advertenties';
+  String get inviteSubtitle => 'Jullie krijgen allebei 30 dagen Pro';
 
   @override
   String get inviteHowTo =>
@@ -1777,7 +1776,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get inviteApply => 'Toepassen';
 
   @override
-  String get inviteSuccess => 'Klaar! 30 dagen zonder advertenties.';
+  String get inviteSuccess => 'Klaar! Je hebt 30 dagen Pro.';
 
   @override
   String get inviteInvalid => 'Deze code bestaat niet';
@@ -1804,16 +1803,111 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String inviteShareText(String code, String url) {
-    return 'Ik volg mijn gewoontes met Gewoontes. Installeer het en voer mijn code $code in bij Instellingen → Nodig een vriend uit — we krijgen allebei 30 dagen zonder advertenties. $url';
+    return 'Ik volg mijn gewoontes met Gewoontes. Installeer het en voer mijn code $code in bij Instellingen → Nodig een vriend uit — we krijgen allebei 30 dagen Pro. $url';
   }
 
   @override
   String inviteReward(int days) {
-    return 'Een vriend deed mee met jouw code: +$days dagen zonder advertenties!';
+    return 'Een vriend deed mee met jouw code: +$days dagen Pro!';
   }
 
   @override
   String adFreeUntilLine(String date) {
     return 'Geen advertenties tot $date';
   }
+
+  @override
+  String get proTitle => 'Gewoontes Pro';
+
+  @override
+  String get proSubtitle => 'Onbeperkt gewoontes en geen advertenties';
+
+  @override
+  String get proFeatureUnlimited => 'Onbeperkt aantal gewoontes';
+
+  @override
+  String get proFeatureNoAds => 'Geen advertenties';
+
+  @override
+  String get proFeatureSupport => 'Je steunt een onafhankelijke ontwikkelaar';
+
+  @override
+  String get proMonthly => 'Maandelijks';
+
+  @override
+  String get proYearly => 'Jaarlijks';
+
+  @override
+  String get proLifetime => 'Levenslang';
+
+  @override
+  String proPriceMonth(String price) {
+    return '$price / maand';
+  }
+
+  @override
+  String proPriceYear(String price) {
+    return '$price / jaar';
+  }
+
+  @override
+  String proPriceOnce(String price) {
+    return '$price eenmalig';
+  }
+
+  @override
+  String get proBestValue => 'Voordeligst';
+
+  @override
+  String get proContinue => 'Doorgaan';
+
+  @override
+  String get proGetButton => 'Pro nemen';
+
+  @override
+  String get proGetAction => 'Pro';
+
+  @override
+  String get proUnavailable =>
+      'Aankopen zijn nog niet beschikbaar. Probeer het later.';
+
+  @override
+  String get proActiveTitle => 'Je hebt Pro';
+
+  @override
+  String get proThanks => 'Bedankt voor je steun!';
+
+  @override
+  String proLimitTitle(int limit) {
+    return 'Je hebt $limit gewoontes bereikt';
+  }
+
+  @override
+  String proLimitBody(int limit) {
+    return 'De gratis versie staat tot $limit gewoontes toe. Met Pro voeg je er zoveel toe als je wilt, zonder advertenties.';
+  }
+
+  @override
+  String get proLater => 'Later';
+
+  @override
+  String get proPromptSnack => 'Geen advertenties en geen limiet — neem Pro';
+
+  @override
+  String get proTerms =>
+      'Abonnementen worden automatisch verlengd tot je ze opzegt in Google Play of de App Store. Levenslang is een eenmalige betaling.';
+
+  @override
+  String proLegacyRemoveAds(String price) {
+    return 'Alleen advertenties weg · $price';
+  }
+
+  @override
+  String proUntilLine(String date) {
+    return 'Pro tot $date';
+  }
+
+  @override
+  String get proGrandfathered =>
+      'Als vroege gebruiker heb je gratis onbeperkt gewoontes.';
 }

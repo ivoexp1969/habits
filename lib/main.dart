@@ -18,6 +18,7 @@ import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/stats_screen.dart';
+import 'screens/paywall_screen.dart';
 import 'services/ad_consent_service.dart';
 import 'services/analytics_service.dart';
 import 'services/ui_tick.dart';
@@ -261,6 +262,9 @@ class _SplashScreenState extends State<SplashScreen> {
     // every 2–3 launches — often enough to remind, rare enough not to nag. Each
     // time it fires we schedule the next target a random 2–3 launches ahead.
     // The banner itself always shows (until ad-free).
+    // Pro: стар потребител ли е (неограничени навици) — ПРЕДИ брояча по-долу.
+    await PurchaseService.decideGrandfather(prefs,
+        habitsKey: kPrefsHabits, onboardedKey: kPrefsOnboarded);
     final launchCount = (prefs.getInt('launch_count') ?? 0) + 1;
     await prefs.setInt('launch_count', launchCount);
     final coffeePromptAt = prefs.getInt('coffee_prompt_at') ?? 2;
@@ -552,10 +556,19 @@ class _RootNavigationState extends State<RootNavigation>
     messenger.showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 6),
-        content: Text(l10n.removeAdsCoffee),
+        // Новите потребители виждат Pro; старите — старото „без реклами".
+        content: Text(PurchaseService.instance.isGrandfathered
+            ? l10n.removeAdsCoffee
+            : l10n.proPromptSnack),
         action: SnackBarAction(
-          label: l10n.removeAdsAction,
+          label: PurchaseService.instance.isGrandfathered
+              ? l10n.removeAdsAction
+              : l10n.proGetAction,
           onPressed: () async {
+            if (!PurchaseService.instance.isGrandfathered) {
+              if (mounted) PaywallScreen.open(context, source: 'snack');
+              return;
+            }
             final started = await PurchaseService.instance.buyRemoveAds();
             if (!started && mounted) {
               messenger.showSnackBar(

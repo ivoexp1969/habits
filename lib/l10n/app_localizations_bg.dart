@@ -1733,7 +1733,7 @@ class AppLocalizationsBg extends AppLocalizations {
   String get inviteTitle => 'Покани приятел';
 
   @override
-  String get inviteSubtitle => 'Двамата получавате 30 дни без реклами';
+  String get inviteSubtitle => 'Двамата получавате 30 дни Pro';
 
   @override
   String get inviteHowTo =>
@@ -1763,7 +1763,7 @@ class AppLocalizationsBg extends AppLocalizations {
   String get inviteApply => 'Приложи';
 
   @override
-  String get inviteSuccess => 'Готово! 30 дни без реклами.';
+  String get inviteSuccess => 'Готово! Имаш 30 дни Pro.';
 
   @override
   String get inviteInvalid => 'Няма такъв код';
@@ -1790,16 +1790,111 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String inviteShareText(String code, String url) {
-    return 'Следя навиците си с Навици. Инсталирай го и въведи кода ми $code в Настройки → Покани приятел — и двамата получаваме 30 дни без реклами. $url';
+    return 'Следя навиците си с Навици. Инсталирай го и въведи кода ми $code в Настройки → Покани приятел — и двамата получаваме 30 дни Pro. $url';
   }
 
   @override
   String inviteReward(int days) {
-    return 'Приятел се присъедини с твоя код: +$days дни без реклами!';
+    return 'Приятел се присъедини с твоя код: +$days дни Pro!';
   }
 
   @override
   String adFreeUntilLine(String date) {
     return 'Без реклами до $date';
   }
+
+  @override
+  String get proTitle => 'Навици Pro';
+
+  @override
+  String get proSubtitle => 'Неограничени навици и без реклами';
+
+  @override
+  String get proFeatureUnlimited => 'Неограничен брой навици';
+
+  @override
+  String get proFeatureNoAds => 'Без реклами';
+
+  @override
+  String get proFeatureSupport => 'Подкрепяш независим разработчик';
+
+  @override
+  String get proMonthly => 'Месечен';
+
+  @override
+  String get proYearly => 'Годишен';
+
+  @override
+  String get proLifetime => 'Завинаги';
+
+  @override
+  String proPriceMonth(String price) {
+    return '$price / месец';
+  }
+
+  @override
+  String proPriceYear(String price) {
+    return '$price / година';
+  }
+
+  @override
+  String proPriceOnce(String price) {
+    return '$price еднократно';
+  }
+
+  @override
+  String get proBestValue => 'Най-изгодно';
+
+  @override
+  String get proContinue => 'Продължи';
+
+  @override
+  String get proGetButton => 'Вземи Pro';
+
+  @override
+  String get proGetAction => 'Pro';
+
+  @override
+  String get proUnavailable => 'Плащанията още не са налични. Опитай по-късно.';
+
+  @override
+  String get proActiveTitle => 'Имаш Pro';
+
+  @override
+  String get proThanks => 'Благодарим за подкрепата!';
+
+  @override
+  String proLimitTitle(int limit) {
+    return 'Достигна $limit навика';
+  }
+
+  @override
+  String proLimitBody(int limit) {
+    return 'Безплатната версия е до $limit навика. С Pro добавяш колкото искаш и без реклами.';
+  }
+
+  @override
+  String get proLater => 'По-късно';
+
+  @override
+  String get proPromptSnack =>
+      'Без реклами и без лимит на навиците — вземи Pro';
+
+  @override
+  String get proTerms =>
+      'Абонаментът се подновява автоматично, докато не го спреш от Google Play или App Store. „Завинаги\" е еднократно плащане.';
+
+  @override
+  String proLegacyRemoveAds(String price) {
+    return 'Само без реклами · $price';
+  }
+
+  @override
+  String proUntilLine(String date) {
+    return 'Pro до $date';
+  }
+
+  @override
+  String get proGrandfathered =>
+      'Като стар потребител имаш неограничени навици безплатно.';
 }
