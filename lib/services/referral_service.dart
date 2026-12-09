@@ -38,7 +38,7 @@ class ReferralService {
   static final ReferralService instance = ReferralService();
 
   static const int rewardDays = 30;
-  static const int maxRewards = 6;
+  static const int maxRewards = 2;
 
   /// Кодът важи само за акаунти, създадени преди най-много толкова дни.
   static const int newAccountWindowDays = 30;

@@ -99,7 +99,7 @@ void main() {
     expect(await svc(old).redeem(code), ReferralRedeemResult.notNewAccount);
   });
 
-  test('таван 6 награди при 8 поканени', () async {
+  test("таван maxRewards при 8 поканени", () async {
     final code = (await svc(user('alice')).myCode())!;
     for (var i = 0; i < 8; i++) {
       expect(await svc(user('u$i')).redeem(code), ReferralRedeemResult.success);
@@ -109,7 +109,7 @@ void main() {
     final alice = svc(user('alice'));
     expect(await alice.syncRewards(), ReferralService.maxRewards);
     final until = PurchaseService.instance.adFreeUntil!;
-    expect(until.difference(now).inDays, closeTo(180, 1));
+    expect(until.difference(now).inDays, closeTo(30 * ReferralService.maxRewards, 1));
     final state = await db.doc('users/alice/meta/referral').get();
     expect(state.data()!['claimed'], ReferralService.maxRewards);
     expect(state.data()!['adFreeUntil'], isA<Timestamp>());
