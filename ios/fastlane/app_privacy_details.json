@@ -1,61 +1,44 @@
-{
-  "_comment": "Навици (com.ivoexp.habits) — App Store App Privacy ('nutrition label'). Prepared for `fastlane deliver` (upload_app_privacy_details_to_app_store). NOT submitted. Mirrors the PC list: User ID / Email / Other User Content = collected, LINKED to the user, NOT used for tracking; Product Interaction = collected, NOT linked (aggregated analytics); Device ID = collected for AdMob (third-party advertising, NOT tracking — ad signals denied, iOS WithoutAdIdSupport, so no ATT).",
-  "data_protections": [
-    {
-      "data_protection_id": "NSPrivacyCollectedDataTypeUserID",
-      "category": "Identifiers → User ID",
-      "linked_to_user": true,
-      "used_for_tracking": false,
-      "purposes": ["App Functionality"],
-      "note": "Firebase Auth uid for the cloud profile / cross-device sync."
-    },
-    {
-      "data_protection_id": "NSPrivacyCollectedDataTypeEmailAddress",
-      "category": "Contact Info → Email Address",
-      "linked_to_user": true,
-      "used_for_tracking": false,
-      "purposes": ["App Functionality"],
-      "note": "Only when the user registers/signs in to the optional account."
-    },
-    {
-      "data_protection_id": "NSPrivacyCollectedDataTypeOtherUserContent",
-      "category": "User Content → Other User Content",
-      "linked_to_user": true,
-      "used_for_tracking": false,
-      "purposes": ["App Functionality"],
-      "note": "Habits, check-ins, streaks, profile name synced to Firestore."
-    },
-    {
-      "data_protection_id": "NSPrivacyCollectedDataTypeProductInteraction",
-      "category": "Usage Data → Product Interaction",
-      "linked_to_user": false,
-      "used_for_tracking": false,
-      "purposes": ["Analytics"],
-      "note": "Firebase Analytics app lifecycle / screen / session events (aggregated, no PII; ad signals denied)."
-    },
-    {
-      "data_protection_id": "NSPrivacyCollectedDataTypeCoarseLocation",
-      "category": "Location → Coarse Location",
-      "linked_to_user": false,
-      "used_for_tracking": false,
-      "purposes": ["Analytics"],
-      "note": "ADDED after doc review. Firebase Analytics derives GENERAL location from the masked IP (does NOT use Apple Location Services). Apple still counts this as Coarse Location. Not in the original PC list — CONFIRM."
-    },
-    {
-      "data_protection_id": "NSPrivacyCollectedDataTypePurchaseHistory",
-      "category": "Purchases → Purchase History",
-      "linked_to_user": false,
-      "used_for_tracking": false,
-      "purposes": ["Analytics"],
-      "note": "ADDED after doc review. Firebase Analytics auto-logs StoreKit in-app purchase / subscription events (product id, name, price), and the app has the 'remove_ads' IAP. Not in the original PC list — CONFIRM."
-    },
-    {
-      "data_protection_id": "NSPrivacyCollectedDataTypeDeviceID",
-      "category": "Identifiers → Device ID",
-      "linked_to_user": false,
-      "used_for_tracking": false,
-      "purposes": ["Third-Party Advertising", "Analytics"],
-      "note": "AdMob IDFV + Firebase Analytics app-instance-id. used_for_tracking=FALSE because ads are NON-PERSONALIZED on both platforms — banner_ad_widget.dart + interstitial_ad_service.dart use `const AdRequest(nonPersonalizedAds: true)`; Firebase Analytics ad signals are denied + iOS is WithoutAdIdSupport (no IDFA), and there is no ATT prompt. EEA consent (UMP) is a separate follow-up (CLAUDE.md)."
-    }
-  ]
-}
+[
+  {
+    "category": "USER_ID",
+    "purposes": ["APP_FUNCTIONALITY"],
+    "data_protections": ["DATA_LINKED_TO_YOU"],
+    "note": "Firebase Auth uid for the cloud profile / cross-device sync. Linked, not tracking."
+  },
+  {
+    "category": "EMAIL_ADDRESS",
+    "purposes": ["APP_FUNCTIONALITY"],
+    "data_protections": ["DATA_LINKED_TO_YOU"],
+    "note": "Only when the user registers/signs in to the optional account. Linked, not tracking."
+  },
+  {
+    "category": "OTHER_USER_CONTENT",
+    "purposes": ["APP_FUNCTIONALITY"],
+    "data_protections": ["DATA_LINKED_TO_YOU"],
+    "note": "Habits, check-ins, streaks, profile name synced to Firestore. Linked, not tracking."
+  },
+  {
+    "category": "PRODUCT_INTERACTION",
+    "purposes": ["ANALYTICS"],
+    "data_protections": ["DATA_NOT_LINKED_TO_YOU"],
+    "note": "Firebase Analytics app lifecycle / screen / session events (aggregated, no PII; ad signals denied). Not linked, not tracking."
+  },
+  {
+    "category": "COARSE_LOCATION",
+    "purposes": ["ANALYTICS"],
+    "data_protections": ["DATA_NOT_LINKED_TO_YOU"],
+    "note": "Firebase Analytics derives GENERAL location from the masked IP (not Apple Location Services). Apple counts it as Coarse Location. Not linked, not tracking."
+  },
+  {
+    "category": "PURCHASE_HISTORY",
+    "purposes": ["ANALYTICS"],
+    "data_protections": ["DATA_NOT_LINKED_TO_YOU"],
+    "note": "Firebase Analytics auto-logs StoreKit IAP / subscription events (the 'remove_ads' IAP). Not linked, not tracking."
+  },
+  {
+    "category": "DEVICE_ID",
+    "purposes": ["THIRD_PARTY_ADVERTISING", "ANALYTICS"],
+    "data_protections": ["DATA_NOT_LINKED_TO_YOU"],
+    "note": "AdMob IDFV + Firebase Analytics app-instance-id. NOT tracking: ads are non-personalized on both platforms (AdRequest nonPersonalizedAds:true), FA ad signals denied, iOS WithoutAdIdSupport (no IDFA), no ATT. EEA UMP consent is a separate follow-up."
+  }
+]
