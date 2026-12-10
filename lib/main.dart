@@ -468,15 +468,27 @@ class _RootNavigationState extends State<RootNavigation>
         }(),
       if (Platform.isAndroid || Platform.isIOS)
         () async {
+          // Learn the ad-free (premium) state first (cheap prefs read): a payer
+          // gets NO UMP form and NO ad SDK at all.
+          await PurchaseService.instance.init();
+          final adFree = PurchaseService.instance.isAdFree;
           // GDPR: UMP съгласие ПРЕДИ MobileAds.initialize() и преди всяка
           // реклама. Без разрешение от UMP рекламите не се зареждат изобщо.
-          await AdConsentService.instance.gather();
-          if (AdConsentService.instance.canRequestAds) {
-            await MobileAds.instance.initialize();
-            // Let banners load now that the SDK is ready (see BannerAdWidget).
-            adsInitializedNotifier.value = true;
+          // Платец → пропускаме и формата (не го занимаваме със съгласие изобщо),
+          // и целия рекламен SDK.
+          if (!adFree) {
+            await AdConsentService.instance.gather();
+            if (AdConsentService.adsAllowed(
+                adFree: adFree,
+                canRequestAds: AdConsentService.instance.canRequestAds)) {
+              await MobileAds.instance.initialize();
+              // Let banners load now that the SDK is ready (see BannerAdWidget).
+              adsInitializedNotifier.value = true;
+            }
+            // initIap дори без съгласие: позволява възстановяване/покупка на
+            // „без реклами" (рекламите остават спрени, докато UMP не разреши).
+            unawaited(PurchaseService.instance.initIap());
           }
-          unawaited(PurchaseService.instance.initIap());
         }(),
       // Privacy-first analytics: init off the critical path. app_open is then
       // collected automatically by the SDK; ad signals stay denied by default.
